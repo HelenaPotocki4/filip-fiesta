@@ -1,0 +1,72 @@
+name: 📅 Validate Instructions Date & Version
+
+# Ensures the 'Last Updated' date AND 'Template Version' footer in
+# copilot-instructions.md stay current.
+#
+# PR trigger  — fails if either file was changed and Template Version is behind the
+#               latest TEMPLATE_CHANGELOG.md entry, or if copilot-instructions.md was
+#               changed and Last Updated is >7 days stale.
+# Schedule    — fails (opens no issue, just logs) if Last Updated is >60 days stale
+#               OR Template Version is behind the latest changelog entry.
+
+on:
+  pull_request:
+    paths:
+      - '.github/copilot-instructions.md'
+      - 'TEMPLATE_CHANGELOG.md'
+  schedule:
+    # Run on the 1st of every month at 08:00 UTC
+    - cron: '0 8 1 * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check-instructions-date:
+    name: Check Last Updated date & Template Version
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # Full history is needed on PR runs to compute the merge-base for git diff.
+          # Scheduled runs only inspect file contents, so shallow checkout is sufficient.
+          fetch-depth: ${{ github.event_name != 'pull_request' && 1 || 0 }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Detect changed files (PR only)
+        if: ${{ github.event_name == 'pull_request' }}
+        id: changed
+        run: |
+          set -euo pipefail
+          CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}")
+          if echo "$CHANGED" | grep -q '^\.github/copilot-instructions\.md$'; then
+            echo "instructions_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "instructions_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$CHANGED" | grep -q '^TEMPLATE_CHANGELOG\.md$'; then
+            echo "changelog_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changelog_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: PR check — validate Last Updated date & Template Version
+        if: ${{ github.event_name == 'pull_request' }}
+        env:
+          INSTRUCTIONS_FILE_CHANGED: ${{ steps.changed.outputs.instructions_changed }}
+          CHANGELOG_FILE_CHANGED: ${{ steps.changed.outputs.changelog_changed }}
+        run: python .github/scripts/check-instructions-date.py --pr-check
+
+      - name: Schedule check — warn if Last Updated is stale or Template Version is behind
+        if: ${{ github.event_name == 'schedule' }}
+        run: python .github/scripts/check-instructions-date.py --stale
+
+      - name: Schedule check — warn if cheatsheets are stale or have upstream updates
+        if: ${{ github.event_name == 'schedule' }}
+        run: python .github/scripts/check-cheatsheets.py --stale

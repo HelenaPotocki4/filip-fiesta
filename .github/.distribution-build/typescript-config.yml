@@ -1,0 +1,68 @@
+# TypeScript / Node.js Distribution Configuration
+# Version: 1.0.0
+
+language: typescript
+display_name: "TypeScript / Node.js"
+description: "TypeScript project template with Electron/React, TypeORM, and Jest"
+
+# TypeScript-specific files to include
+include_files:
+  - "*.ts"
+  - "*.tsx"
+  - "*.js"
+  - "*.jsx"
+  - "package.json"
+  - "tsconfig.json"
+  - ".npmrc"
+  - "src/**/*.ts"
+  - "src/**/*.tsx"
+  - "tests/**/*.ts"
+  - "tests/**/*.spec.ts"
+
+# TypeScript-specific exclusions
+exclude_files:
+  # Exclude other language files
+  - "*.py"
+  - setup.py
+  - requirements.txt
+  - "*.cs"
+  - "*.csproj"
+  - "*.al"
+  - "app.json"
+  - "go.mod"
+  - "go.sum"
+
+# Customizations for this language
+customizations:
+  copilot_instructions:
+    focus_language: "TypeScript"
+    examples_to_keep:
+      - "TypeScript"
+      - "Node.js"
+      - "JavaScript"
+    examples_to_remove:
+      - "Python"
+      - "AL Language"
+      - "C#"
+      - "Go"
+      - "Java"
+  
+  agents:
+    developer_agent:
+      expertise: "TypeScript, Node.js, React, TypeORM, Jest"
+      patterns: "TypeScript strict mode, React patterns, async/await"
+    
+    reviewer_agent:
+      focus: "TypeScript type safety, React best practices, test coverage"
+
+# README customization
+readme_replacements:
+  "{{PROGRAMMING_LANGUAGE}}": "TypeScript 5.0+"
+  "{{GUI_FRAMEWORK}}": "Electron / React"
+  "{{DATABASE_FRAMEWORK}}": "TypeORM"
+  "{{TEST_FRAMEWORK}}": "Jest"
+
+# Dependencies note
+dependencies_file: package.json
+setup_command: "npm install"
+run_command: "npm run dev"

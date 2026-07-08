@@ -1,0 +1,193 @@
+name: 📋 Create Feature Specification
+description: Create a new feature specification in pending-updates
+title: "[SPEC] "
+labels: ["documentation", "specification"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🤖 Instructions for GitHub Copilot
+        
+        **This task is for the Reviewer agent.**
+        
+        **BEFORE creating specification:**
+        
+        1. **Check** `docs/specs/pending/INDEX.md` - Does spec already exist?
+        2. **Read** `SESSION_LOG.md` for current project state
+        3. **Use template** `docs/specs/pending/_SPEC_TEMPLATE.md`
+        4. **Create comprehensive specification** in `docs/specs/pending/`
+        5. **Add entry** to INDEX.md with priority and estimated effort
+        6. **Name properly**: `FEATURE_*_SPEC.md` or `UPDATE_*_SPEC.md`
+        
+        ---
+        
+  - type: input
+    id: feature-name
+    attributes:
+      label: Feature Name
+      description: Short, descriptive name for the feature
+      placeholder: "Location & Register Selection with User Defaults"
+    validations:
+      required: true
+      
+  - type: textarea
+    id: feature-description
+    attributes:
+      label: Feature Description
+      description: What should this feature do? What problem does it solve?
+      placeholder: |
+        Describe the feature in detail:
+        - What is the current limitation?
+        - What should the feature enable?
+        - Who will use it?
+        - Why is it needed?
+    validations:
+      required: true
+      
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority Level
+      description: How important is this feature?
+      options:
+        - "🔴 High Priority (Core functionality)"
+        - "🟡 Medium Priority (Enhancement)"
+        - "🟢 Low Priority (Nice to have)"
+    validations:
+      required: true
+      
+  - type: dropdown
+    id: feature-type
+    attributes:
+      label: Feature Type
+      description: What type of feature is this?
+      options:
+        - "New Feature (completely new)"
+        - "Update/Enhancement (modify existing)"
+        - "Bug Fix (fix existing behavior)"
+        - "Refactoring (improve code structure)"
+    validations:
+      required: true
+      
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Requirements
+      description: What are the functional and non-functional requirements?
+      placeholder: |
+        Functional Requirements:
+        - User must be able to...
+        - System should...
+        
+        Non-Functional Requirements:
+        - Performance: ...
+        - Security: ...
+        - Usability: ...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: user-flows
+    attributes:
+      label: User Flows
+      description: Describe how users will interact with this feature
+      placeholder: |
+        Happy Path:
+        1. User does X
+        2. System responds with Y
+        3. User completes Z
+        
+        Alternative Flows:
+        - If A happens, then B
+        
+        Error Flows:
+        - If validation fails, show error
+    validations:
+      required: false
+      
+  - type: textarea
+    id: database-changes
+    attributes:
+      label: Database Changes
+      description: Are database schema changes required?
+      placeholder: |
+        New tables:
+        - table_name (columns...)
+        
+        Modified tables:
+        - existing_table: add column_name
+        
+        New indexes:
+        - idx_table_column
+    validations:
+      required: false
+      
+  - type: textarea
+    id: affected-components
+    attributes:
+      label: Affected Components
+      description: What parts of the system will be modified?
+      placeholder: |
+        - Database: models.py, migrations
+        - Services: auth_service.py, location_service.py
+        - GUI: login_window.py, new dialogs
+        - Tests: test_auth_service.py
+    validations:
+      required: false
+      
+  - type: input
+    id: estimated-effort
+    attributes:
+      label: Estimated Effort
+      description: Rough estimate of implementation time
+      placeholder: "15-20 hours"
+    validations:
+      required: false
+      
+  - type: textarea
+    id: acceptance-criteria
+    attributes:
+      label: Acceptance Criteria
+      description: How will we know this is done correctly?
+      placeholder: |
+        - [ ] Feature works as described
+        - [ ] All tests pass
+        - [ ] No regressions
+        - [ ] Documentation updated
+        - [ ] Performance requirements met
+    validations:
+      required: false
+      
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 🎯 For Copilot Reviewer Agent
+        
+        After gathering this information:
+        
+        1. **Check INDEX.md** first - avoid duplicates
+        2. **Read the template** at `docs/specs/pending/_SPEC_TEMPLATE.md`
+        3. **Create comprehensive spec** with all sections:
+           - Overview & Current State
+           - Requirements (Functional & Non-Functional)
+           - User Flows with diagrams
+           - Database Schema Changes
+           - Implementation Phases (breakdown)
+           - Testing Checklist
+           - Acceptance Criteria
+           - Dependencies
+           - Estimated Effort
+           - Questions/Decisions
+        4. **Save as** `docs/specs/pending/FEATURE_[NAME]_SPEC.md` or `UPDATE_[NAME]_SPEC.md`
+        5. **Add entry to INDEX.md** under appropriate priority section
+        6. **Update SESSION_LOG.md** noting spec creation
+        
+        ## 📚 Resources
+        
+        - **Template**: `docs/specs/pending/_SPEC_TEMPLATE.md`
+        - **Index**: `docs/specs/pending/INDEX.md`
+        - **Example Spec**: `docs/specs/pending/FEATURE_LOCATION_REGISTER_SELECTION_SPEC.md`
+        - **Project Standards**: `.github/copilot-instructions.md`

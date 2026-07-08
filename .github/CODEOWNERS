@@ -1,0 +1,24 @@
+# CODEOWNERS — GitHub Code Ownership
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+#
+# Each line is a file pattern followed by one or more owners.
+# Order matters — later matches override earlier ones.
+#
+# TODO: Replace with your GitHub username(s) or team(s)
+
+# Default owner for everything
+* @YOUR_USERNAME
+
+# Copilot agent configuration
+.github/agents/ @YOUR_USERNAME
+.github/copilot-instructions.md @YOUR_USERNAME
+.github/copilot-agents.yml @YOUR_USERNAME
+
+# GitHub Actions workflows
+.github/workflows/ @YOUR_USERNAME
+
+# Documentation
+docs/ @YOUR_USERNAME
+
+# Core source code
+.github/src/ @YOUR_USERNAME

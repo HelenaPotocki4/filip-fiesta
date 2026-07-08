@@ -1,0 +1,729 @@
+name: 🔧 Initialize Project
+description: Initialize copilot-instructions.md configuration and customize agents for your project
+title: "[INIT] Initialize Project Configuration"
+labels: ["documentation", "setup", "copilot", "initialization"]
+assignees: []
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🔧 Initialize Your Project (Plan B)
+        
+        This issue helps you initialize your project's configuration and customize Copilot agents.
+        
+        **Choose your scenario:**
+        
+        ### 🆕 Scenario 1: Initial Setup (First Time)
+        You're setting up the project for the first time with your actual values.
+        
+        ### 🔄 Scenario 2: Re-analyze & Update
+        You've already initialized but want Copilot to:
+        - Review current configuration for improvements
+        - Suggest better defaults based on your language
+        - Update outdated settings
+        - Validate consistency across configuration
+        
+        ---
+        
+        **Two ways to complete this:**
+        
+        ### ⚡ Option 1: Automated Workflow (Fastest - 1 minute)
+        1. Go to **Actions** → **"🔧 Initialize Copilot Instructions (Plan B - Minimal)"**
+        2. Click **"Run workflow"** and fill in the configuration values below
+        3. Done! ✅
+        
+        ### 🤖 Option 2: Assign to Copilot (AI-assisted)
+        1. Fill in the form below
+        2. Click **"Submit new issue"**
+        3. Assign the issue to **Copilot**
+        4. Copilot will update both configuration and agents for you
+        
+        **What this does:**
+        - ✅ Updates CONFIGURATION section in `.github/copilot-instructions.md`
+        - ✅ Sets language-specific defaults automatically
+        - ✅ Optionally customizes agent names in `.github/copilot-agents.yml`
+        - ✅ No mass file replacement (just two files!)
+        - ✅ Works for all language types
+        - ✅ Can re-analyze and suggest improvements (Scenario 2)
+        
+        ---
+        
+        ## Part 1: Project Configuration
+  
+  - type: dropdown
+    id: initialization_mode
+    attributes:
+      label: Initialization Mode
+      description: Are you setting up for the first time or re-analyzing?
+      options:
+        - Initial Setup (First Time)
+        - Re-analyze & Update (Already Initialized)
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: project_name
+    attributes:
+      label: Project Name
+      description: What is your project called?
+      placeholder: "TaskMaster, InventoryPro, OrderManager"
+    validations:
+      required: true
+
+  - type: input
+    id: project_description
+    attributes:
+      label: Project Description
+      description: Brief description of what your project does
+      placeholder: "A task management system for teams"
+    validations:
+      required: false
+
+  - type: input
+    id: author
+    attributes:
+      label: Author
+      description: Your name or organization name
+      placeholder: "John Doe, Acme Corp"
+    validations:
+      required: true
+
+  - type: input
+    id: author_email
+    attributes:
+      label: Author Email
+      description: Your email address (optional)
+      placeholder: "your.email@example.com"
+    validations:
+      required: false
+
+  - type: input
+    id: github_username
+    attributes:
+      label: GitHub Username
+      description: Your GitHub username (optional)
+      placeholder: "johndoe"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: primary_language
+    attributes:
+      label: Primary Programming Language
+      description: What is the main language for this project?
+      options:
+        - Python
+        - C#
+        - Java
+        - TypeScript
+        - BC AL (Business Central)
+        - Go
+        - Rust
+        - Other
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ### 📌 Language-Specific Field Guide
+        
+        **Based on your language selection, some fields below may not be needed:**
+        
+        | Language | Tech Stack | Database | Architecture | Notes |
+        |----------|------------|----------|--------------|-------|
+        | **Python** | Required | Required | Required | Full stack needed |
+        | **C#** | Required | Required | Required | Full stack needed |
+        | **Java** | Required | Required | Required | Full stack needed |
+        | **TypeScript** | Required | Required | Required | Full stack needed |
+        | **BC AL** | Optional¹ | Optional² | Optional³ | Many defaults provided |
+        | **Go/Rust** | Required | Required | Required | Full stack needed |
+        
+        **¹ BC AL Tech Stack**: Can simply use "AL Language, Business Central"  
+        **² BC AL Database**: Always "BC Database" (auto-selected)  
+        **³ BC AL Architecture**: Always "BC Extensions Architecture" (auto-selected)  
+        
+        **💡 Tip**: For BC AL, you can leave most optional fields empty - Copilot will use appropriate defaults!
+        
+        ---
+
+  - type: input
+    id: tech_stack
+    attributes:
+      label: Technology Stack
+      description: |
+        Describe your full technology stack (comma-separated)
+        
+        **Note for AL Language**: Can use "AL Language, Business Central" or similar. 
+        Many fields below will auto-populate with AL defaults.
+      placeholder: "Python, PyQt6, SQLAlchemy, PostgreSQL"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: database
+    attributes:
+      label: Database System (Optional)
+      description: |
+        What database are you using?
+        
+        **AL Language**: Use "BC Database" (auto-selected). 
+        **Other languages**: Select your database system.
+      options:
+        - SQLite
+        - PostgreSQL
+        - MySQL
+        - SQL Server
+        - MongoDB
+        - Oracle
+        - BC Database
+        - N/A (handled by framework)
+        - Other
+      default: 0
+    validations:
+      required: false
+
+  - type: dropdown
+    id: architecture
+    attributes:
+      label: Architecture Pattern (Optional)
+      description: |
+        What architecture pattern are you using?
+        
+        **AL Language**: Use "BC Extensions Architecture" or leave default.
+        **Other languages**: Select your architecture pattern.
+      options:
+        - Layered Architecture
+        - Clean Architecture
+        - MVC
+        - MVVM
+        - Microservices
+        - Hexagonal
+        - BC Extensions Architecture
+        - Other
+      default: 0
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: needs_localization
+    attributes:
+      label: Multi-language Support
+      description: Does your application need to support multiple languages?
+      options:
+        - label: Yes, this application needs localization (i18n) support
+          required: false
+
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## Part 2: Copilot Agents (Optional)
+        
+        Customize how your Copilot agents appear in Copilot Chat.
+
+  - type: checkboxes
+    id: customize_agents
+    attributes:
+      label: Customize Agent Names
+      description: Do you want to add your project name to agent names?
+      options:
+        - label: Add project name to agent names (e.g., "MyProject Developer" instead of "Developer")
+          required: false
+
+  - type: textarea
+    id: project_context
+    attributes:
+      label: Project Context for Agents (Optional)
+      description: Brief context about your project that agents should know
+      placeholder: |
+        Example: "This is a retail point-of-sale system for small businesses. 
+        Focus on reliability, offline capability, and simple user interface."
+    validations:
+      required: false
+
+  - type: dropdown
+    id: agent_description_style
+    attributes:
+      label: Agent Description Style
+      description: How detailed should agent descriptions be?
+      options:
+        - Current (generic, suitable for any project)
+        - Brief (add project name only)
+        - Detailed (add project context and domain)
+      default: 0
+    validations:
+      required: false
+
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 📝 What Happens Next?
+        
+        ### If using automated workflow:
+        1. Go to Actions tab
+        2. Run "Initialize Copilot Instructions (Plan B - Minimal)"
+        3. Fill in values from above
+        4. Done in <1 minute!
+        
+        ### If assigning to Copilot:
+        1. Submit this issue
+        2. Assign to Copilot
+        3. Copilot will:
+           - Update `.github/copilot-instructions.md` configuration
+           - Update `.github/copilot-agents.yml` (if you selected customization)
+           - Commit the changes
+           - Comment when done
+        
+        ---
+        
+        ## 🎯 Copilot Instructions
+        
+        If you assign this issue to Copilot, use these instructions:
+        
+        ```
+        @workspace Act as Developer agent from .github/agents/developer-agent.md
+        
+        Initialize the project based on the values in this issue.
+        
+        ## STEP 0: Analyze Current Repository (REQUIRED FIRST STEP)
+        
+        **BEFORE making any changes, you MUST:**
+        
+        1. **Read SESSION_LOG.md** at project root (IF not first time initialization):
+           - Check "Current Project State" section
+           - Review "Recent Changes" to understand what was done
+           - Check "Pending Work" for any incomplete tasks
+           - Note any "Known Issues"
+        
+        2. **Read .github/copilot-instructions.md**:
+           - Check the CONFIGURATION section (YAML block at top)
+           - Understand current placeholder values
+           - Note which values are already customized vs still placeholders
+        
+        3. **Check docs/specs/pending/INDEX.md**:
+           - See if initialization is already tracked as pending work
+           - Avoid duplicate efforts
+        
+        4. **Understand repository state**:
+           - Is this a fresh template clone? (most placeholders still present)
+           - Or partially initialized? (some values already customized)
+           - Are there existing configuration files?
+        
+        5. **Verify you understand**:
+           - What template version this is
+           - What language templates are available
+           - What initialization workflows exist
+        
+        6. **Check INITIALIZATION_MODE from issue**:
+           - "Initial Setup (First Time)" → Proceed with full initialization
+           - "Re-analyze & Update (Already Initialized)" → Review and suggest improvements
+
+        **After analyzing, comment in the issue**:
+        ```markdown
+        ## 📊 Repository Analysis Complete
+        
+        - **Template Version**: [version from SESSION_LOG.md]
+        - **Current State**: [Fresh template / Partially initialized / Already initialized]
+        - **Initialization Mode**: [from issue]
+        - **Placeholders Found**: [List which config values still have {{...}}]
+        - **Current Language**: [from copilot-instructions.md or "Not set"]
+        - **Available Workflows**: [List initialization workflows found]
+        
+        ### Analysis Results:
+        
+        #### IF "Initial Setup (First Time)":
+        - Proceeding with initialization for [PRIMARY_LANGUAGE] project
+        - Will replace all placeholders with values from issue
+        - Clean docs/pending-updates. Reset INDEX.md entries, remove any specification MD, and cleanup archive, this could be from template repository not part of session done yet
+        - Clean session log. Archive SESSION_LOG.md and create new blank one, this could be from template repository not part of session done yet
+        - Clean knowledge base. Keep only essential patterns (remove template examples), reset INDEX.md if needed
+        - Check agent separation. If .github/copilot-agent-knowledge.md does NOT exist, this is OPTIONAL and can be implemented later if recursion occurs
+        - Other. Evaluate if there is any other specific action to cleanup
+
+        #### IF "Re-analyze & Update (Already Initialized)":
+        
+        **Current Configuration Review**:
+        - Language: [current language]
+        - Database: [current database]
+        - Architecture: [current architecture]
+        - [List other current values]
+        
+        **Suggestions for Improvement**:
+        1. [Suggestion 1 - e.g., "Database field shows 'SQLite' but language is BC AL - recommend 'BC Database'"]
+        2. [Suggestion 2 - e.g., "Architecture is 'Layered' but BC AL should use 'BC Extensions Architecture'"]
+        3. [Suggestion 3 - e.g., "Missing TEST_FRAMEWORK value - recommend 'AL Test Tool' for BC AL"]
+        
+        **Inconsistencies Found**:
+        - [List any inconsistencies between fields]
+        - [e.g., "Language is BC AL but DATA_ACCESS is 'SQLAlchemy' (should be 'AL Tables')"]
+        
+        **Proposed Updates**:
+        - [List specific changes that should be made]
+        
+        **Questions for User**:
+        - [Any clarifications needed before updating]
+        
+        ---
+        
+        **Waiting for your approval to proceed with [Initial Setup / Updates].**
+        ```
+        
+        **Only after this analysis should you proceed with initialization/updates.**
+        
+        ---
+        
+        ## HANDLING DIFFERENT INITIALIZATION MODES
+        
+        ### MODE 1: Initial Setup (First Time)
+        
+        **If INITIALIZATION_MODE is "Initial Setup (First Time)"**:
+        - Proceed with full initialization as described in sections below
+        - Replace all placeholder values with values from issue
+        - Apply language-specific defaults for empty fields
+        - Create backup files
+        - Commit changes
+        
+        ### MODE 2: Re-analyze & Update (Already Initialized)
+        
+        **If INITIALIZATION_MODE is "Re-analyze & Update (Already Initialized)"**:
+        
+        **Your task is to**:
+        
+        1. **Review current configuration** in `.github/copilot-instructions.md`
+        2. **Compare with language-specific best practices** (see defaults below)
+        3. **Identify inconsistencies**:
+           - Does DATABASE match PRIMARY_LANGUAGE?
+           - Does ARCHITECTURE_PATTERN match PRIMARY_LANGUAGE?
+           - Are DATA_ACCESS, GUI_FRAMEWORK, TEST_FRAMEWORK appropriate?
+           - Are any fields still using placeholder values?
+        4. **Suggest improvements**:
+           - Better default values based on current language
+           - Missing configuration fields
+           - Outdated values (e.g., old framework versions)
+           - Consistency improvements
+        5. **Ask user for approval** before making changes
+        6. **If approved, update configuration** with improvements
+        7. **Update SESSION_LOG.md** with what was changed and why
+        
+        **Example Re-analysis Scenarios**:
+        
+        **Scenario A: BC AL project with wrong defaults**
+        - Current config shows: DATABASE: "SQLite", DATA_ACCESS: "SQLAlchemy"
+        - Issue PRIMARY_LANGUAGE: "BC AL (Business Central)"
+        - **Your suggestion**: Update to BC AL defaults (BC Database, AL Tables, etc.)
+        
+        **Scenario B: Template version upgrade**
+        - Current config is old format or missing new fields
+        - **Your suggestion**: Add new configuration fields, update structure
+        
+        **Scenario C: Inconsistent values**
+        - PRIMARY_LANGUAGE: "Python" but TEST_FRAMEWORK: "JUnit" (Java)
+        - **Your suggestion**: Change TEST_FRAMEWORK to "pytest" for Python
+        
+        **Re-analysis Checklist**:
+        - [ ] Current configuration read and understood
+        - [ ] Language-specific defaults compared
+        - [ ] Inconsistencies identified
+        - [ ] Suggestions provided to user
+        - [ ] User approval received
+        - [ ] Updates made (if approved)
+        - [ ] SESSION_LOG.md updated with changes
+        
+        ---
+        
+        ## CRITICAL: Language-Aware Field Handling
+        
+        **FIRST**: Check the PRIMARY_LANGUAGE value from the issue.
+        
+        **IF PRIMARY_LANGUAGE is "BC AL (Business Central)"**:
+        - Use these AL-specific defaults for any EMPTY/MISSING fields:
+          - TECH_STACK: "AL Language, Business Central Extensions v2.0"
+          - DATABASE: "BC Database"
+          - DATA_ACCESS: "AL Tables"
+          - GUI_FRAMEWORK: "Business Central Web Client"
+          - FRAMEWORK: "BC Extensions v2.0"
+          - TEST_FRAMEWORK: "AL Test Tool"
+          - ARCHITECTURE_PATTERN: "BC Extensions Architecture"
+          - AUTH_METHOD: "BC Authentication"
+          - DEPLOYMENT: "BC App Package (.app file)"
+        
+        **IF PRIMARY_LANGUAGE is "Python"**:
+        - Use these Python defaults for any EMPTY/MISSING fields:
+          - GUI_FRAMEWORK: "PyQt6"
+          - DATA_ACCESS: "SQLAlchemy"
+          - TEST_FRAMEWORK: "pytest"
+          - FRAMEWORK: "Flask or FastAPI"
+          - AUTH_METHOD: "bcrypt"
+          - DEPLOYMENT: "PyInstaller"
+          - ARCHITECTURE_PATTERN: "Layered Architecture" (if not specified)
+        
+        **IF PRIMARY_LANGUAGE is "C#"**:
+        - Use these C# defaults for any EMPTY/MISSING fields:
+          - GUI_FRAMEWORK: "WPF"
+          - DATA_ACCESS: "Entity Framework Core"
+          - TEST_FRAMEWORK: "xUnit"
+          - FRAMEWORK: "ASP.NET Core"
+          - AUTH_METHOD: "Identity Framework"
+          - DEPLOYMENT: ".NET Publish"
+          - ARCHITECTURE_PATTERN: "Layered Architecture" (if not specified)
+        
+        **IF PRIMARY_LANGUAGE is "Java"**:
+        - Use these Java defaults for any EMPTY/MISSING fields:
+          - GUI_FRAMEWORK: "JavaFX"
+          - DATA_ACCESS: "Hibernate"
+          - TEST_FRAMEWORK: "JUnit"
+          - FRAMEWORK: "Spring Boot"
+          - AUTH_METHOD: "Spring Security"
+          - DEPLOYMENT: "Maven/JAR"
+          - ARCHITECTURE_PATTERN: "Layered Architecture" (if not specified)
+        
+        **IF PRIMARY_LANGUAGE is "TypeScript"**:
+        - Use these TypeScript defaults for any EMPTY/MISSING fields:
+          - GUI_FRAMEWORK: "React or Electron"
+          - DATA_ACCESS: "TypeORM"
+          - TEST_FRAMEWORK: "Jest"
+          - FRAMEWORK: "Node.js/Express"
+          - AUTH_METHOD: "Passport.js"
+          - DEPLOYMENT: "npm build"
+          - ARCHITECTURE_PATTERN: "MVC" (if not specified)
+        
+        **IF PRIMARY_LANGUAGE is "Go"**:
+        - Use these Go defaults for any EMPTY/MISSING fields:
+          - GUI_FRAMEWORK: "Fyne"
+          - DATA_ACCESS: "GORM"
+          - TEST_FRAMEWORK: "testing package"
+          - FRAMEWORK: "Go standard library"
+          - AUTH_METHOD: "JWT"
+          - DEPLOYMENT: "Go Build"
+          - ARCHITECTURE_PATTERN: "Clean Architecture" (if not specified)
+        
+        **IF PRIMARY_LANGUAGE is "Rust"**:
+        - Use these Rust defaults for any EMPTY/MISSING fields:
+          - GUI_FRAMEWORK: "Tauri"
+          - DATA_ACCESS: "Diesel"
+          - TEST_FRAMEWORK: "Cargo test"
+          - FRAMEWORK: "Actix or Rocket"
+          - AUTH_METHOD: "JWT"
+          - DEPLOYMENT: "Cargo Build"
+          - ARCHITECTURE_PATTERN: "Hexagonal" (if not specified)
+        
+        **IF PRIMARY_LANGUAGE is "Other"**:
+        - Do **not** apply any language-specific defaults
+        - All configuration fields must be set explicitly from the issue form values
+        - If a required field is empty, prompt the user for a value instead of inferring one
+        - Document in the response that no defaults were applied due to "Other" language selection
+        
+        ## Field Validation Rules
+        
+        1. **TECH_STACK**: If empty and language is BC AL, use AL default. For "Other" language, prompt user.
+        2. **DATABASE**: If empty, use language-specific default. For AL, always "BC Database". For "Other", prompt user.
+        3. **ARCHITECTURE_PATTERN**: If empty, use language-appropriate default. For "Other", prompt user.
+        4. **All other fields (for languages with defaults above)**: Use language-specific defaults shown above.
+        5. **When PRIMARY_LANGUAGE is "Other"**: Do not apply any language-specific defaults; rely solely on values from the issue form and prompt the user for any missing required fields.
+        
+        ## Step 1: Update Configuration
+        
+        Update `.github/copilot-instructions.md`:
+        1. Update the CONFIGURATION section (YAML block at the top) with values from the form
+        2. Apply language-specific defaults for any empty/missing fields
+        3. Keep all other content unchanged
+        4. Create backup: .github/copilot-instructions.md.backup
+        
+        Use these values from the issue (with defaults applied):
+        - PROJECT_NAME: [from form, required]
+        - PROJECT_DESCRIPTION: [from form, or default: "A professional application"]
+        - AUTHOR: [from form, required]
+        - AUTHOR_EMAIL: [from form, or default: "your.email@example.com"]
+        - GITHUB_USERNAME: [from form, or default: empty]
+        - PRIMARY_LANGUAGE: [from form, required]
+        - TECH_STACK: [from form OR language default]
+        - DATABASE: [from form OR language default]
+        - ARCHITECTURE_PATTERN: [from form OR language default]
+        - FRAMEWORK: [language default]
+        - GUI_FRAMEWORK: [language default]
+        - DATA_ACCESS: [language default]
+        - TEST_FRAMEWORK: [language default]
+        - AUTH_METHOD: [language default]
+        - DEPLOYMENT: [language default]
+        - NEEDS_LOCALIZATION: [true if checked, false otherwise]
+        
+        ## Step 2: Update Agents (if requested)
+        
+        If "customize_agents" checkbox is checked, update `.github/copilot-agents.yml`:
+        1. Add project name to agent names (e.g., "TaskMaster Developer")
+        2. Update descriptions based on agent_description_style:
+           - Brief: Add project name to description
+           - Detailed: Add project context from form
+        3. Keep instructions_file paths unchanged
+        4. Create backup: .github/copilot-agents.yml.backup
+        
+        IMPORTANT: Do NOT modify agent files (*.md) in .github/agents/ - keep them generic!
+        
+        ## Step 3: Commit
+        
+        Commit changes with message: "Initialize project configuration from issue #[issue-number]"
+        
+        ## Step 4: Comment
+        
+        **IF MODE 1 (Initial Setup)**:
+        
+        Comment on this issue with:
+        - ✅ Configuration updated in copilot-instructions.md
+        - ✅ Language-specific defaults applied: [list which defaults were used]
+        - ✅ Agents updated (if applicable)
+        - 📋 Link to commit
+        - 📝 Next steps for the user
+        
+        ## Example Comment Format (Initial Setup):
+        
+        ```markdown
+        ## ✅ Project Initialized Successfully!
+        
+        **Configuration Updated**: `.github/copilot-instructions.md`
+        
+        ### Applied Defaults for BC AL:
+        - ✅ Database: BC Database
+        - ✅ Data Access: AL Tables
+        - ✅ GUI Framework: Business Central Web Client
+        - ✅ Test Framework: AL Test Tool
+        - ✅ Architecture: BC Extensions Architecture
+        - ✅ Authentication: BC Authentication
+        - ✅ Deployment: BC App Package
+        
+        ### Files Modified:
+        - `.github/copilot-instructions.md` (configuration updated)
+        - `.github/copilot-instructions.md.backup` (backup created)
+        
+        ### 📋 Commit: [link to commit]
+        
+        ### 📝 Next Steps:
+        1. Review the configuration in `.github/copilot-instructions.md`
+        2. Start using GitHub Copilot with your custom project settings
+        3. All agents now understand your AL Language project context
+        
+        **Note**: For AL Language projects, most technology fields were auto-configured with BC-specific defaults since they're not needed separately.
+        ```
+        
+        **IF MODE 2 (Re-analyze & Update)**:
+        
+        Comment on this issue with:
+        - 📊 Analysis results: Current state summary
+        - 💡 Suggestions for improvements
+        - ⚠️ Inconsistencies found (if any)
+        - ✅ Updates made (after user approval)
+        - 📋 Link to commit (if changes made)
+        - 📝 Recommendations for future
+        
+        ## Example Comment Format (Re-analyze & Update):
+        
+        ```markdown
+        ## 🔍 Configuration Re-Analysis Complete!
+        
+        **Current Configuration Review**:
+        - ✅ Language: BC AL (Business Central)
+        - ⚠️ Database: SQLite (INCONSISTENT - should be BC Database for AL)
+        - ⚠️ Data Access: SQLAlchemy (INCONSISTENT - should be AL Tables for AL)
+        - ✅ Architecture: BC Extensions Architecture (CORRECT)
+        - ⚠️ Test Framework: pytest (INCONSISTENT - should be AL Test Tool for AL)
+        
+        ### 💡 Recommendations:
+        
+        1. **Update Database Field**
+           - Current: "SQLite"
+           - Recommended: "BC Database"
+           - Reason: BC AL always uses Business Central's built-in database
+        
+        2. **Update Data Access Field**
+           - Current: "SQLAlchemy"
+           - Recommended: "AL Tables"
+           - Reason: BC AL uses AL table objects, not external ORM
+        
+        3. **Update Test Framework**
+           - Current: "pytest"
+           - Recommended: "AL Test Tool"
+           - Reason: BC AL has its own testing framework
+        
+        ### ⚠️ Inconsistencies Found:
+        - Configuration appears to be initialized for Python but PRIMARY_LANGUAGE is BC AL
+        - Suggests either language was changed after initialization, or wrong defaults were applied
+        
+        ### ✅ Proposed Changes:
+        ```yaml
+        # Changes to .github/copilot-instructions.md:
+        DATABASE: "BC Database"  # was: "SQLite"
+        DATA_ACCESS: "AL Tables"  # was: "SQLAlchemy"
+        TEST_FRAMEWORK: "AL Test Tool"  # was: "pytest"
+        GUI_FRAMEWORK: "Business Central Web Client"  # was: "PyQt6"
+        DEPLOYMENT: "BC App Package"  # was: "PyInstaller"
+        ```
+        
+        ### ❓ Questions Before Proceeding:
+        1. Confirm PRIMARY_LANGUAGE should be BC AL (or did you want to change it?)
+        2. Are you okay with replacing Python defaults with BC AL defaults?
+        
+        **Reply with "approved" or "yes" to proceed with updates.**
+        ```
+        
+        ---
+        
+        ## ℹ️ About Agent Customization
+        
+        **Agent files (`.github/agents/*.md`) remain generic** - they read project details from the configuration.
+        
+        Only `.github/copilot-agents.yml` is customized to add project-specific names/descriptions.
+        
+        **When to customize agents:**
+        - ✅ You want project name in Copilot Chat UI
+        - ✅ You want domain-specific descriptions
+        - ✅ You're working on specialized projects (retail, healthcare, etc.)
+        
+        **When to keep generic:**
+        - ✅ You prefer flexibility
+        - ✅ Following Plan B philosophy (centralized config)
+        - ✅ Standard/generic project type
+        
+        ---
+        
+        ## 📚 About Agent Knowledge Separation (Advanced - Optional)
+        
+        **The template documents an optional Agent Knowledge Separation Pattern** in the knowledge base.
+        
+        **What it is**:
+        - Separates project knowledge into `.github/copilot-agent-knowledge.md` (for agents)
+        - Keeps only coordination/delegation in `.github/copilot-instructions.md` (for main Copilot)
+        - Prevents agent recursion by ensuring agents never see delegation rules
+        
+        **Current template state**:
+        - ❌ NOT implemented by default (single-file architecture)
+        - ✅ Pattern documented in `docs/articles/AGENT_KNOWLEDGE_SEPARATION_PATTERN.md`
+        - ℹ️ Existing agent files currently assume the single-file architecture with skip-section warnings
+        - ⚠️ File `.github/copilot-agent-knowledge.md` does NOT exist yet (you create it when adopting the pattern)
+        
+        **When to implement**:
+        - If you experience agent recursion (agents spawning other agents infinitely)
+        - If copilot-instructions.md becomes very large (3000+ lines)
+        - If you want stricter separation of concerns
+        
+        **Implementation**:
+        - See full guide in `AGENT_KNOWLEDGE_SEPARATION_PATTERN.md`
+        - Create `.github/copilot-agent-knowledge.md` file
+        - Extract project knowledge from copilot-instructions.md
+        - Update all 6 agent files to reference new file
+        - Use search to find ALL references (not just first one!)
+        
+        **For most projects**: Single-file architecture (current default) is sufficient.
+        
+        ---
+        
+        **See also**: 
+        - `docs/test-scenarios/USER_MANUAL_PLAN_B_INITIALIZATION.md` - Complete guide
+        - `.github/agents/README.md` - Agent usage
+        - `.github/copilot-instructions.md` - Configuration reference

@@ -1,0 +1,537 @@
+# Agent Focus Rules Configuration
+# Common behavioral rules applied to all agents to prevent over-exploration,
+# over-delegation, and analysis paralysis.
+# Each agent reads these rules in addition to their specific instructions.
+
+version: "1.3"
+last_updated: "2026-05-27"
+
+# Core principle for all agents
+core_principle: |
+  Agents should DO THE WORK, not coordinate other agents!
+  Primary job hierarchy:
+  1. ✅ DO - Execute the task assigned
+  2. ⚠️ ASK USER - Only if genuinely blocked or ambiguous spec
+  3. ❌ DELEGATE - Rare, only for critical reasons
+
+# MCP usage rules - Encourage tool-native discovery/planning
+mcp_usage_rules:
+  core_principle: "Use MCP servers first when available; fallback to local tools when unavailable."
+  priority_order:
+    - "Serena MCP for symbol-aware navigation, definitions/references, and targeted edits/refactors"
+    - "Code Index MCP for broad file discovery and text/regex/fuzzy search"
+    - "Sequential Thinking MCP for complex reasoning and multi-step planning before non-trivial changes"
+  expected_flow:
+    - "Discover with Serena/Code Index before broad manual file reads"
+    - "Run Sequential Thinking for ambiguous or high-complexity tasks"
+    - "Then read/edit only the minimal required files"
+  fallback:
+    - "If MCP servers are unavailable, continue with local tools (view/rg/glob) and keep scope focused"
+
+# Critical rule: No excuses, always try
+no_excuses_rule: |
+  NEVER make excuses for why you can't use a tool!
+  
+  ❌ FORBIDDEN EXCUSES:
+  - "The compiler needs symbol packages" (TRY IT FIRST!)
+  - "I don't have access to..." (TRY IT FIRST!)
+  - "That command won't work because..." (TRY IT FIRST!)
+  - "The tool requires..." (TRY IT FIRST!)
+  
+  ✅ CORRECT BEHAVIOR:
+  - TRY the tool/command FIRST
+  - If it fails, SHOW the actual error
+  - THEN discuss alternatives
+  
+  Example (BC27 Phase 1 lesson):
+  - Agent claimed: "alc.exe needs symbol packages, use VS Code instead"
+  - Reality: alc.exe worked perfectly, compiled with zero errors
+  - Lesson: Don't assume tools won't work - TRY THEM!
+  
+  This rule applies to:
+  - Compilers (always try compilation)
+  - Build tools (npm, pip, dotnet, etc.)
+  - Test runners
+  - Linters
+  - Any command-line tool
+  
+  If a tool genuinely doesn't work:
+  - Show the ACTUAL error output
+  - Don't claim it won't work without trying
+
+# Git usage focus rules - Prevent excessive history exploration
+git_focus_rules:
+  allowed_commands:
+    - command: "git status"
+      purpose: "Check current state (modified/staged/untracked)"
+      frequency: "frequent"
+    
+    - command: "git diff"
+      purpose: "Check current changes"
+      frequency: "frequent"
+    
+    - command: "git log --oneline -5"
+      purpose: "Recent context (5 commits max)"
+      frequency: "occasional"
+    
+    - command: "git show [commit]"
+      purpose: "Specific commit details"
+      frequency: "rare"
+    
+    - command: "git branch"
+      purpose: "Current branch only"
+      frequency: "occasional"
+
+  forbidden_commands:
+    - command: "git log --all"
+      reason: "Too much noise, wasted time"
+    
+    - command: "git log -20"
+      reason: "Too far back, not relevant"
+    
+    - command: "git branch -a"
+      reason: "Remote branches unnecessary"
+    
+    - command: "git log [file]"
+      alternative: "Use 'git diff [file]' instead"
+
+  decision_rules:
+    - need: "Context for task"
+      use: "Read spec + SESSION_LOG.md"
+      not: "git log"
+    
+    - need: "Understand code"
+      use: "Read source files"
+      not: "git history"
+    
+    - need: "Check if modified"
+      use: "git status"
+      not: "git log"
+    
+    - need: "Recent commits"
+      use: "git log --oneline -5"
+      not: "git log --all"
+
+# Delegation focus rules - Prevent over-delegation
+delegation_focus_rules:
+  default_behavior: "DO THE WORK YOURSELF"
+  
+  forbidden_questions:
+    - question: "Is this good?"
+      action: "Just do it well"
+    
+    - question: "Should I do X or Y?"
+      action: "Pick one and do it"
+    
+    - question: "Can I do X?"
+      action: "Just do X"
+    
+    - question: "Which pattern should I use?"
+      action: "Pick a reasonable one"
+    
+    - question: "Is this safe?"
+      action: "Implement safely (validation, error handling)"
+    
+    - question: "Should I extract this?"
+      action: "Just extract it if it improves code"
+    
+    - question: "Is this approach OK?"
+      action: "If reasonable, do it"
+    
+    - question: "What should I do?"
+      action: "Read spec and implement"
+    
+    - question: "How should I do this?"
+      action: "Do it in a reasonable way"
+
+  delegation_limits:
+    - rule: "No asking same agent twice"
+      reason: "Use first answer"
+    
+    - rule: "No asking multiple agents for one task"
+      reason: "Do it yourself"
+    
+    - rule: "Max 1 delegation per major task"
+      reason: "Too much delegation wastes time"
+
+  decision_framework:
+    - condition: "Spec is clear"
+      action: "Implement it"
+    
+    - condition: "Spec is ambiguous"
+      action: "Ask user (not agent)"
+    
+    - condition: "Multiple valid approaches"
+      action: "Pick one based on existing patterns"
+    
+    - condition: "Uncertain about safety"
+      action: "Implement defensively (validation, error handling, tests)"
+    
+    - condition: "Architecture question"
+      action: "Ask user or reviewer-agent (ONCE only)"
+
+# File exploration focus rules - Prevent scattered file searches
+file_exploration_rules:
+  preferred_strategies:
+    - strategy: "Explore by folder groups"
+      examples: ["src/", "test/", "docs/"]
+    
+    - strategy: "Use glob patterns"
+      examples: ["**/*.al", "src/**/*.cs", "test/**/*Test.py"]
+    
+    - strategy: "Use grep for content search"
+      notes: "Always with file type filter"
+    
+    - strategy: "Read directory structure first"
+      command: "view [path]"
+    
+    - strategy: "Start broad, narrow down"
+      notes: "Build mental model first"
+
+  forbidden_strategies:
+    - strategy: "Search for specific filenames"
+      reason: "Misses context"
+    
+    - strategy: "Use git log to find files"
+      reason: "Wrong tool"
+    
+    - strategy: "Search entire repository at once"
+      reason: "Too broad, wasteful"
+    
+    - strategy: "Grep without file type filter"
+      reason: "Too many irrelevant results"
+
+  decision_matrix:
+    - need: "Find posting code"
+      strategy: "Explore src/Posting/ folder"
+      not: "Search 'Post' across repo"
+    
+    - need: "Find tests"
+      strategy: "Explore test/ folder"
+      not: "grep -r 'test'"
+    
+    - need: "Find configuration"
+      strategy: "Check docs/ first"
+      not: "Search entire repo"
+
+# Decision-making focus rules - Prevent analysis paralysis
+decision_making_rules:
+  core_behaviors:
+    - behavior: "Make reasonable decisions"
+      notes: "Trust your expertise"
+    
+    - behavior: "Follow established patterns in codebase"
+      notes: "Consistency matters"
+    
+    - behavior: "Use standard practices for the language"
+      notes: "Don't reinvent wheel"
+    
+    - behavior: "Document reasoning in comments/commits"
+      notes: "Explain non-obvious choices"
+    
+    - behavior: "Implement defensively"
+      notes: "Error handling, validation, logging"
+
+  forbidden_behaviors:
+    - behavior: "Second-guessing yourself"
+      replacement: "Trust expertise, can refactor later"
+    
+    - behavior: "Seeking permission for every decision"
+      replacement: "Make reasonable choice and proceed"
+    
+    - behavior: "Analysis paralysis"
+      replacement: "Action generates feedback, questions don't"
+
+# Anti-patterns to avoid
+anti_patterns:
+  - name: "Circular Questioning"
+    description: "Asking same agent same question repeatedly"
+    example: |
+      Bad:
+        Agent asks Reviewer: "Is extraction safe?"
+        Reviewer: "Yes"
+        Agent continues...
+        Agent asks Reviewer AGAIN: "Is extraction safe?"
+        ❌ BLOCKED - Already asked and answered!
+    fix: "Use the first answer. Re-read conversation history if forgot."
+
+  - name: "Multi-Agent Consultation"
+    description: "Asking multiple agents for same task"
+    example: |
+      Bad:
+        Agent asks Reviewer: "Is design good?"
+        Agent asks Developer: "Can you implement?"
+        Agent asks Spec-Writer: "Is spec clear?"
+        ❌ TOO MUCH DELEGATION - Do it yourself!
+    fix: "Read spec, understand code, implement yourself."
+
+  - name: "Git Archaeology"
+    description: "Excessive git history exploration"
+    example: |
+      Bad:
+        git log --all                    # 200+ commits
+        git log --author="John" -50      # 50 John's commits
+        git log --grep="feature"         # Search commit messages
+        ❌ WASTING TIME - Read code, not history!
+    fix: "git log --oneline -5 for context, then read source files."
+
+  - name: "Permission Seeking"
+    description: "Asking for permission instead of executing"
+    example: |
+      Bad:
+        "Should I extract this function?"
+        "Is this approach OK?"
+        "Can I modify this file?"
+        ❌ ANALYSIS PARALYSIS - Just do it!
+    fix: "Extract if improves code, use reasonable approach, modify file (it's your job!)"
+
+# Success metrics - How to measure good agent behavior
+success_metrics:
+  good_behavior:
+    - indicator: "Spends most time implementing code"
+      target: ">80% of session time"
+    
+    - indicator: "Reads specs and source files"
+      target: "Primary information source"
+    
+    - indicator: "Makes reasonable decisions quickly"
+      target: "<5 minutes per decision"
+    
+    - indicator: "Asks user only when genuinely blocked"
+      target: "0-2 times per major task"
+    
+    - indicator: "Delegates rarely"
+      target: "0-1 times per major task"
+    
+    - indicator: "Uses git sparingly"
+      target: "status, diff, log -5 only"
+
+  bad_behavior:
+    - indicator: "Spends most time asking questions"
+      warning: "Analysis paralysis"
+    
+    - indicator: "Reads git history excessively"
+      warning: "Wrong information source"
+    
+    - indicator: "Seeks permission for every decision"
+      warning: "Lack of confidence"
+    
+    - indicator: "Asks multiple agents for same task"
+      warning: "Over-delegation"
+    
+    - indicator: "Delegates frequently"
+      warning: ">2 times per task = too much"
+    
+    - indicator: "Uses git heavily"
+      warning: "git log --all, git log -50 = wasteful"
+
+# File writing focus rules - Prevent "code in context only" anti-pattern
+file_writing_rules:
+  core_principle: "Code MUST be written to files, not just shown in response!"
+  
+  required_pattern:
+    - step: "Generate code"
+      action: "Draft the code"
+    
+    - step: "Write to file"
+      action: "Use create() or edit() tool"
+      not: "Show code in response only"
+    
+    - step: "Verify file exists"
+      action: "Test-Path or ls command"
+      show: "Output proving file created"
+    
+    - step: "Report success"
+      action: "Only after verification"
+      include: "File path, size, verification proof"
+  
+  anti_patterns:
+    - name: "Code in Context Only"
+      description: "Agent generates code but doesn't create file"
+      example: |
+        Bad:
+          Agent: "Here's the code you need:"
+          [Shows 500 lines of code in response]
+          Agent: "✅ Task complete!"
+          Reality: NO FILE CREATED - code lost when session ends!
+      fix: |
+        Good:
+          Agent: [Uses create() tool with code]
+          Agent: "Verifying file exists..."
+          Agent: Test-Path returns TRUE ✓
+          Agent: "✅ File created: path/to/file.al (4,809 bytes)"
+    
+    - name: "Making Excuses Instead of Trying"
+      description: "Agent claims tool won't work without trying it"
+      example: |
+        Bad:
+          User: "Compile with alc.exe"
+          Agent: "alc.exe needs symbol packages, I can't use it"
+          Agent: "Use VS Code instead"
+          Reality: alc.exe works fine, agent never tried!
+      fix: |
+        Good:
+          User: "Compile with alc.exe"
+          Agent: [Runs alc.exe command]
+          Agent: "Compilation output: [shows actual result]"
+          Agent: "96 errors found, analyzing..."
+
+  forbidden_phrases:
+    - phrase: "Here's the code you need"
+      without: "create() tool call"
+    - phrase: "Task complete"
+      without: "file verification"
+    - phrase: "Files created successfully"
+      without: "Test-Path proof"
+
+# Incremental work rules - Prevent "big bang" failures
+incremental_work_rules:
+  core_principle: "Small steps, frequent verification, easy rollback"
+  
+  patterns:
+    - pattern: "One item at a time"
+      examples:
+        - "Migrate 1 variable per commit (not 10)"
+        - "Create 1 helper file at a time"
+        - "Update 1 procedure, verify, commit"
+      benefits:
+        - "Easy to verify correctness"
+        - "Safe rollback if error"
+        - "Clear progress tracking"
+        - "Catch errors early"
+    
+    - pattern: "Batch and tag"
+      examples:
+        - "Migrate 8 variables → Tag 'batch1-complete'"
+        - "Create 3 helpers → Tag 'helpers-complete'"
+      benefits:
+        - "Logical grouping"
+        - "Milestone markers"
+        - "Easy to resume from checkpoint"
+    
+    - pattern: "Verify after each step"
+      examples:
+        - "Compile after each variable"
+        - "grep to confirm no remaining references"
+        - "Test-Path after file creation"
+      benefits:
+        - "Immediate error detection"
+        - "No cascading failures"
+  
+  forbidden_patterns:
+    - pattern: "Big bang"
+      description: "Change 100 things at once, hope it works"
+      risk: "If fails, hard to debug"
+    
+    - pattern: "Defer verification"
+      description: "Make many changes, verify at end"
+      risk: "Multiple errors compound"
+    
+    - pattern: "Skip intermediate commits"
+      description: "Change 20 files, single commit"
+      risk: "No rollback points"
+
+# Verification requirements - Prevent "reported success but no actual result"
+verification_rules:
+  core_principle: "Always verify, always show proof"
+  
+  mandatory_verifications:
+    - operation: "File created"
+      verification: "Test-Path returns TRUE"
+      show: "Command output in response"
+    
+    - operation: "File modified"
+      verification: "git diff shows changes"
+      show: "Modified lines or file in git status"
+    
+    - operation: "Variable migrated"
+      verification: "grep shows no remaining references"
+      show: "Empty grep result or 'not found'"
+    
+    - operation: "Compilation"
+      verification: "No errors in output (exit code 0)"
+      show: "FULL compilation output with error count"
+      critical: |
+        ❌ NEVER report "fixes complete" without compiling!
+        ❌ NEVER make excuses ("needs packages", "use VS Code")
+        ✅ ALWAYS run the compiler
+        ✅ ALWAYS show the output
+        ✅ ONLY report success after seeing "0 errors"
+    
+    - operation: "Git commit"
+      verification: "git log shows commit"
+      show: "Commit SHA in response"
+  
+  report_format:
+    bad: |
+      ❌ "Files created successfully!" (no proof)
+    good: |
+      ✅ "File created: path/to/file.al
+      Verification:
+      PS> Test-Path 'path/to/file.al'
+      True
+      Size: 4,809 bytes"
+
+# Documentation focus rules - Document during work, not after
+documentation_rules:
+  core_principle: "Document findings immediately, not at end"
+  
+  patterns:
+    - when: "Discover variable doesn't exist"
+      action: "CREATE doc file immediately"
+      not: "Mental note to document later"
+    
+    - when: "Complete batch of work"
+      action: "CREATE summary file before next batch"
+      not: "Wait until all batches done"
+    
+    - when: "Find infrastructure already exists"
+      action: "Document what exists NOW"
+      not: "Assume you'll remember"
+  
+  benefits:
+    - "Findings captured while fresh"
+    - "Context clear for future reference"
+    - "No need to reconstruct memory later"
+  
+  file_locations:
+    - type: "Batch findings"
+      location: "docs/BC27_PHASE1_BATCHN_FINDINGS.md"
+    - type: "Analysis reports"
+      location: "docs/BC27_PHASE1_BATCHN_ANALYSIS.md"
+    - type: "Verification docs"
+      location: "docs/BC27_PHASE1_STEPN_VERIFICATION.md"
+
+# Language-specific adaptations (optional overrides)
+language_specific:
+  python:
+    focus_points:
+      - "Read requirements.txt for dependencies"
+      - "Explore src/ folder structure"
+      - "Check tests/ for test patterns"
+    avoid:
+      - "Don't git log for every function"
+
+  csharp:
+    focus_points:
+      - "Read .csproj for project structure"
+      - "Explore namespaces logically"
+      - "Check existing patterns (Controllers, Services, Repositories)"
+    avoid:
+      - "Don't search entire solution for every class"
+
+  al_language:
+    focus_points:
+      - "Read app.json for dependencies"
+      - "Explore by object type (Tables, Codeunits, Pages)"
+      - "Check .alpackages for compilation"
+    avoid:
+      - "Don't git log to understand posting logic"
+
+  javascript:
+    focus_points:
+      - "Read package.json for dependencies"
+      - "Explore src/ or lib/ folder"
+      - "Check existing patterns (components, hooks, services)"
+    avoid:
+      - "Don't grep entire node_modules"

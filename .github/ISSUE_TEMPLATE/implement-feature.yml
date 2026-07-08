@@ -1,0 +1,152 @@
+name: 🚀 Implement Feature from Pending Updates
+description: Implement a feature from the pending-updates specifications
+title: "[IMPLEMENT] "
+labels: ["enhancement", "pending-update"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🤖 Instructions for GitHub Copilot
+        
+        **BEFORE starting work, you MUST:**
+        
+        1. **Read** `docs/specs/pending/INDEX.md` to see all pending features
+        2. **Select** the highest priority feature marked as "Planned"
+        3. **Read** the full specification document
+        4. **Update** the spec status to "In Progress" in INDEX.md
+        5. **Follow** the implementation plan in the specification
+        6. **Test** thoroughly before marking complete
+        7. **Update** `SESSION_LOG.md` when done
+        8. **Move** spec to `docs/specs/archive/` with `_IMPLEMENTED_YYYY-MM-DD` suffix
+        
+        ---
+        
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority Level
+      description: What priority feature should be implemented?
+      options:
+        - "🔴 High Priority (from INDEX.md)"
+        - "🟡 Medium Priority (from INDEX.md)"
+        - "🟢 Low Priority (from INDEX.md)"
+    validations:
+      required: true
+      
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Recommended Agent
+      description: Which Copilot agent should handle this?
+      options:
+        - "Developer (Implementation)"
+        - "Reviewer (Review & Guidance)"
+    validations:
+      required: true
+      
+  - type: textarea
+    id: spec-reference
+    attributes:
+      label: Specification Reference
+      description: |
+        **For Copilot:** Check `docs/specs/pending/INDEX.md` and paste the entry here:
+        
+        Example:
+        ```
+        | [FEATURE_LOCATION_REGISTER_SELECTION_SPEC.md](FEATURE_LOCATION_REGISTER_SELECTION_SPEC.md) | Location & Register selection | Planned | 25-28h | - |
+        ```
+      placeholder: |
+        Paste the row from INDEX.md here...
+    validations:
+      required: true
+      
+  - type: textarea
+    id: implementation-checklist
+    attributes:
+      label: Implementation Checklist
+      description: |
+        **For Copilot:** After reading the specification, create a checklist from its implementation phases:
+      value: |
+        ## Implementation Phases (from spec)
+        
+        - [ ] Phase 1: Database models and migrations
+        - [ ] Phase 2: Service layer (business logic)
+        - [ ] Phase 3: GUI components
+        - [ ] Phase 4: Testing (unit + integration)
+        - [ ] Phase 5: Documentation updates
+        - [ ] Phase 6: Session log and archival
+        
+        ## Pre-Implementation Check
+        
+        - [ ] Read `SESSION_LOG.md` for current project state
+        - [ ] Read full specification document
+        - [ ] Check for any dependencies or blockers
+        - [ ] Understand acceptance criteria
+        
+        ## Quality Gates
+        
+        - [ ] Code follows project standards
+        - [ ] Type hints/annotations on all functions
+        - [ ] Docstrings/documentation present
+        - [ ] Error handling implemented
+        - [ ] Logging added for key operations
+        - [ ] Database transactions properly managed
+        - [ ] Unit tests written and passing
+        - [ ] Integration tests written and passing
+        - [ ] Manual testing completed
+        - [ ] No security vulnerabilities introduced
+        
+        ## Post-Implementation
+        
+        - [ ] Update `SESSION_LOG.md` with changes
+        - [ ] Update spec status to "Completed" in INDEX.md
+        - [ ] Move spec to `docs/specs/archive/[SPEC_NAME]_IMPLEMENTED_YYYY-MM-DD.md`
+        - [ ] Update any related documentation
+    validations:
+      required: false
+      
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Notes
+      description: Any additional context or requirements
+      placeholder: |
+        - Special considerations
+        - Dependencies to be aware of
+        - Testing focus areas
+    validations:
+      required: false
+      
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 🎯 Quick Start for Copilot
+        
+        ```bash
+        # 1. Check what's pending
+        cat docs/specs/pending/INDEX.md
+        
+        # 2. Read the specification
+        cat docs/specs/pending/[SPEC_NAME].md
+        
+        # 3. Update status to "In Progress"
+        # Edit INDEX.md and change status
+        
+        # 4. Start implementation following the spec phases
+        
+        # 5. Test as you go
+        # Run the application or test suite
+        
+        # 6. When complete, update SESSION_LOG.md and archive spec
+        ```
+        
+        ## 📚 Resources
+        
+        - **Pending Updates**: `docs/specs/pending/INDEX.md`
+        - **Session Log**: `SESSION_LOG.md`
+        - **Architecture**: `docs/development/ARCHITECTURE.md`
+        - **Project Standards**: `.github/copilot-instructions.md`
+        - **Copilot Agents**: `.github/copilot-agents.yml`

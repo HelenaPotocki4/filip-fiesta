@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "bash": "bash \".github/hooks/scripts/check-secrets.sh\"",
+        "powershell": "powershell -NoProfile -File \".github/hooks/scripts/check-secrets.ps1\"",
+        "cwd": ".",
+        "timeoutSec": 10
+      }
+    ]
+  }
+}

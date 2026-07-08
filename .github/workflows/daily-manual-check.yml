@@ -1,0 +1,312 @@
+name: 📖 Daily Manual Update Check
+
+on:
+  # Run daily at 2 AM UTC (configurable)
+  schedule:
+    - cron: '0 2 * * *'
+  
+  # Allow manual trigger
+  workflow_dispatch:
+    inputs:
+      days_back:
+        description: 'Days to look back for changes'
+        required: false
+        default: '1'
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '3'
+          - '7'
+          - '14'
+      force_comprehensive:
+        description: 'Force comprehensive manual regeneration'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  check-init:
+    name: Check Template Initialization
+    runs-on: ubuntu-latest
+    outputs:
+      initialized: ${{ steps.check.outputs.initialized }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check initialization status
+        id: check
+        run: |
+          INITIALIZED=$(python3 -c "
+          import json
+          try:
+              c = json.load(open('.github/template-config.json'))
+              print('true' if c.get('template', {}).get('initialized', False) else 'false')
+          except:
+              print('false')
+          " 2>/dev/null || echo "false")
+          echo "initialized=$INITIALIZED" >> $GITHUB_OUTPUT
+          if [ "$INITIALIZED" = "false" ]; then
+            echo "## ⏭️ Manual Check Skipped — Template Not Initialized" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "This repository has not been initialized from the template yet." >> $GITHUB_STEP_SUMMARY
+            echo "Run the setup wizard to configure your project, then this workflow will activate." >> $GITHUB_STEP_SUMMARY
+          fi
+
+  check-and-update-manuals:
+    needs: [check-init]
+    if: needs.check-init.outputs.initialized == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Fetch full history for analysis
+          token: ${{ secrets.GITHUB_TOKEN }}
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install dependencies
+        run: |
+          pip install PyYAML
+      
+      - name: Configure Git
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+      
+      - name: Analyze recent changes
+        id: analyze
+        run: |
+          # Determine how many days to look back
+          DAYS_BACK="${{ github.event.inputs.days_back || '1' }}"
+          echo "Analyzing changes from last ${DAYS_BACK} day(s)"
+          
+          # Get commits from last N days
+          SINCE_DATE=$(date -d "${DAYS_BACK} days ago" +%Y-%m-%d)
+          echo "since_date=${SINCE_DATE}" >> $GITHUB_OUTPUT
+          
+          # Get changed files
+          CHANGED_FILES=$(git log --since="${SINCE_DATE}" --name-only --pretty=format: | sort -u)
+          echo "changed_files<<EOF" >> $GITHUB_OUTPUT
+          echo "${CHANGED_FILES}" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          # Count changes in implementation files
+          IMPL_CHANGES=$(echo "${CHANGED_FILES}" | grep -E '^(src/|lib/|app/|pkg/)' | wc -l)
+          echo "impl_changes=${IMPL_CHANGES}" >> $GITHUB_OUTPUT
+          
+          # Get commit messages
+          COMMIT_MESSAGES=$(git log --since="${SINCE_DATE}" --pretty=format:"%h - %s")
+          echo "commit_messages<<EOF" >> $GITHUB_OUTPUT
+          echo "${COMMIT_MESSAGES}" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          # Check if there are changes worth documenting
+          if [ "${IMPL_CHANGES}" -gt "0" ]; then
+            echo "needs_update=true" >> $GITHUB_OUTPUT
+            echo "✅ Found ${IMPL_CHANGES} implementation file changes"
+          else
+            echo "needs_update=false" >> $GITHUB_OUTPUT
+            echo "ℹ️ No significant implementation changes found"
+          fi
+      
+      - name: Check existing manuals
+        id: check_manuals
+        if: steps.analyze.outputs.needs_update == 'true'
+        run: |
+          # List existing manuals
+          EXISTING_MANUALS=$(ls docs/test-scenarios/USER_MANUAL_*.md 2>/dev/null || echo "none")
+          echo "existing_manuals<<EOF" >> $GITHUB_OUTPUT
+          echo "${EXISTING_MANUALS}" >> $GITHUB_OUTPUT
+          echo "EOF" >> $GITHUB_OUTPUT
+          
+          # Count manuals
+          MANUAL_COUNT=$(echo "${EXISTING_MANUALS}" | grep -v "none" | wc -l)
+          echo "manual_count=${MANUAL_COUNT}" >> $GITHUB_OUTPUT
+          
+          # Check when manuals were last updated
+          if [ "${MANUAL_COUNT}" -gt "0" ]; then
+            LAST_MANUAL_UPDATE=$(git log -1 --format=%cd --date=short -- docs/test-scenarios/USER_MANUAL_*.md 2>/dev/null || echo "never")
+            echo "last_manual_update=${LAST_MANUAL_UPDATE}" >> $GITHUB_OUTPUT
+          else
+            echo "last_manual_update=never" >> $GITHUB_OUTPUT
+          fi
+      
+      - name: Create issue for manual update
+        id: create_issue
+        if: steps.analyze.outputs.needs_update == 'true'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const changedFiles = `${{ steps.analyze.outputs.changed_files }}`;
+            const commitMessages = `${{ steps.analyze.outputs.commit_messages }}`;
+            const implChanges = `${{ steps.analyze.outputs.impl_changes }}`;
+            const sinceDate = `${{ steps.analyze.outputs.since_date }}`;
+            const existingManuals = `${{ steps.check_manuals.outputs.existing_manuals }}`;
+            const lastUpdate = `${{ steps.check_manuals.outputs.last_manual_update }}`;
+            
+            // Create detailed issue body
+            const issueBody = `## 🤖 Daily Manual Update Check
+            
+            **Analysis Period**: ${sinceDate} to today
+            **Implementation Changes**: ${implChanges} files modified
+            **Last Manual Update**: ${lastUpdate}
+            
+            ---
+            
+            ## 📊 Recent Changes Detected
+            
+            ### Commits:
+            \`\`\`
+            ${commitMessages}
+            \`\`\`
+            
+            ### Changed Files:
+            \`\`\`
+            ${changedFiles.split('\n').filter(f => f.match(/^(src\/|lib\/|app\/|pkg\/)/)).join('\n')}
+            \`\`\`
+            
+            ### Existing Manuals:
+            \`\`\`
+            ${existingManuals}
+            \`\`\`
+            
+            ---
+            
+            ## 🎯 Action Required
+            
+            Please review the changes and:
+            1. Identify which features were added/modified
+            2. Create new manuals for new features
+            3. Update existing manuals for changed features
+            4. Ensure all user-facing changes are documented
+            
+            ---
+            
+            ## 🤖 For AI Agent
+            
+            Use the Manual Writer agent to handle this:
+            
+            \`\`\`
+            @workspace Act as {{PROJECT_NAME}} Manual Writer agent from .github/agents/manual-writer-agent.md
+            
+            Analyze the commits listed above and create or update user manuals for any features that changed.
+            
+            Follow the auto-generation workflow:
+            1. Review each commit and changed file
+            2. Identify user-facing features affected
+            3. Create new manuals or update existing ones
+            4. Use USER_MANUAL_TEMPLATE.md structure
+            5. Write for complete beginners
+            6. Include step-by-step instructions and visual guides
+            7. Report back on this issue with what was documented
+            \`\`\`
+            
+            ---
+            
+            **Note**: This issue was automatically created by the daily manual update workflow.
+            `;
+            
+            // Create the issue
+            const issue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `[MANUAL] Daily Update - ${sinceDate}`,
+              body: issueBody,
+              labels: ['documentation', 'manual', 'auto-generated', 'daily-check']
+            });
+            
+            console.log(`Created issue #${issue.data.number}`);
+            core.setOutput('issue_number', issue.data.number);
+            core.setOutput('issue_url', issue.data.html_url);
+            
+            return issue.data.number;
+      
+      - name: Comment on issue with instructions
+        if: steps.analyze.outputs.needs_update == 'true'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const issueNumber = ${{ steps.create_issue.outputs.result }};
+            
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: `## 📋 Quick Action Guide
+              
+              **For Manual Review**:
+              - Review commits and identify features
+              - Tag someone to handle manual creation
+              - Close issue if no manual updates needed
+              
+              **For AI Manual Generation**:
+              Use one of these approaches:
+              
+              **Option 1: Direct Agent Call**
+              \`\`\`
+              @copilot analyze recent changes and create/update user manuals
+              \`\`\`
+              
+              **Option 2: Manual Writer Agent**
+              \`\`\`
+              @workspace /agent:manual-writer
+              
+              Please analyze the commits listed in this issue and create or update 
+              the necessary user manuals. Focus on user-facing changes.
+              \`\`\`
+              
+              **Option 3: Developer Agent**
+              \`\`\`
+              @workspace /agent:developer
+              
+              Review recent commits and delegate to Manual Writer agent to create/update 
+              manuals for any user-facing features that changed.
+              \`\`\`
+              
+              ---
+              
+              After manuals are created/updated, the agent should:
+              1. Commit changes to a branch
+              2. Create PR with manual updates
+              3. Link PR to this issue
+              4. Request review
+              `
+            });
+      
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Daily Manual Update Check Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [ "${{ steps.analyze.outputs.needs_update }}" == "true" ]; then
+            echo "✅ **Changes detected** - Issue created for manual update" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "- **Implementation changes**: ${{ steps.analyze.outputs.impl_changes }} files" >> $GITHUB_STEP_SUMMARY
+            echo "- **Analysis period**: ${{ steps.analyze.outputs.since_date }} to today" >> $GITHUB_STEP_SUMMARY
+            echo "- **Issue created**: #${{ steps.create_issue.outputs.result }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Issue URL**: ${{ steps.create_issue.outputs.issue_url }}" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "ℹ️ **No changes detected** - No manual updates needed" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "No significant implementation changes found in the last ${{ github.event.inputs.days_back || '1' }} day(s)." >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Next check**: Tomorrow at 2 AM UTC" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "*You can also trigger this workflow manually from the Actions tab.*" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,233 @@
+name: 📖 Scan Copilot Integration Guide
+description: Scan and analyze COPILOT_INTEGRATION_GUIDE with optional focus on specific document
+title: "[SCAN] "
+labels: ["documentation", "knowledge-base"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🤖 Instructions for GitHub Copilot
+        
+        **This task helps scan the Copilot Integration Guide and new knowledge articles.**
+        
+        **Your task:**
+        
+        1. **Read** `docs/articles/agents/COPILOT_INTEGRATION_GUIDE.md` - Understand the integration workflow
+        2. **Check document focus** (see below) - If specific document mentioned, focus on it
+        3. **Scan new-knowledge folder** - Review existing knowledge articles
+        4. **Provide analysis**:
+           - Completeness of the integration guide
+           - Status of knowledge articles
+           - Recommendations for improvements
+           - Any gaps or inconsistencies
+        
+        **Workflow:**
+        ```bash
+        # 1. Read the integration guide
+        cat docs/articles/agents/COPILOT_INTEGRATION_GUIDE.md
+        
+        # 2. If document name provided, replace DOCUMENT_NAME and check if it exists
+        find docs/new-knowledge -maxdepth 2 -name "DOCUMENT_NAME.md"
+        
+        # 3. Scan new-knowledge folder
+        ls docs/articles/
+        cat docs/articles/INDEX.md
+        
+        # 4. Review knowledge articles
+        # Read relevant articles based on document focus or scan all
+        
+        # 5. Provide analysis and recommendations
+        ```
+        
+        ---
+        
+  - type: input
+    id: scan-title
+    attributes:
+      label: Scan Title
+      description: Brief description of what you want to scan/review
+      placeholder: "Review integration guide for completeness"
+    validations:
+      required: true
+      
+  - type: input
+    id: document-focus
+    attributes:
+      label: Document Focus (Optional)
+      description: Specific document name to focus on (without .md extension)
+      placeholder: "COPILOT_INTEGRATION_GUIDE or PATTERN_INTERFACE_COMPOSITION_MULTI_PHASE_WORKFLOWS"
+    validations:
+      required: false
+      
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 📋 What Copilot Will Do
+        
+        ### If Document Focus Provided
+        
+        Copilot will:
+        1. Read `docs/articles/agents/COPILOT_INTEGRATION_GUIDE.md`
+        2. Check if focused document exists using:
+            - `find docs/new-knowledge -maxdepth 2 -name "DOCUMENT_NAME.md"` (replace `DOCUMENT_NAME` first)
+            - (searches root and first-level subfolders like `agents/`, `al/`, `tools/`)
+        3. If exists:
+           - Analyze the focused document in detail
+           - Check for completeness, clarity, accuracy
+           - Verify it follows knowledge template structure
+           - Check if it's properly indexed in INDEX.md
+           - Provide recommendations for improvements
+        4. If doesn't exist:
+           - Report that document was not found
+           - List available documents in new-knowledge folder
+           - Suggest creating it if appropriate
+        
+        ### If No Document Focus (General Scan)
+        
+        Copilot will:
+        1. Read `docs/articles/agents/COPILOT_INTEGRATION_GUIDE.md`
+        2. Scan entire `docs/articles/` folder
+        3. Review `docs/articles/INDEX.md` for consistency
+        4. Check all knowledge articles:
+           - Verify they follow template structure
+           - Check they're properly indexed
+           - Look for gaps or inconsistencies
+           - Assess completeness and quality
+        5. Review integration guide itself:
+           - Check instructions are clear
+           - Verify workflow steps are accurate
+           - Ensure examples are helpful
+        6. Provide comprehensive analysis and recommendations
+        
+        ---
+        
+        ## 📊 Analysis Output Format
+        
+        Copilot will provide analysis in this format:
+        
+        ```markdown
+        ## Scan Results: [Title]
+        
+        ### 📄 Document Review
+        
+        **COPILOT_INTEGRATION_GUIDE.md**
+        - Status: ✅/⚠️/❌
+        - Completeness: X/10
+        - Clarity: X/10
+        - Findings:
+          - [Finding 1]
+          - [Finding 2]
+        
+        [If document focus provided]
+        **[DOCUMENT_NAME].md**
+        - Exists: ✅/❌
+        - Status: ✅/⚠️/❌
+        - Template compliance: X/10
+        - Indexed in INDEX.md: ✅/❌
+        - Findings:
+          - [Finding 1]
+          - [Finding 2]
+        
+        ### 📚 Knowledge Base Health
+        
+        - Total articles: X
+        - Template compliance: X/X articles
+        - INDEX.md accuracy: ✅/⚠️/❌
+        - Categories coverage:
+          - Patterns: X articles
+          - Workarounds: X articles
+          - Solutions: X articles
+          - Best Practices: X articles
+          - Bug Fixes: X articles
+          - Other: X articles
+        
+        ### ⚠️ Issues Found
+        
+        #### Critical
+        - [Issue 1]
+        
+        #### Important
+        - [Issue 1]
+        
+        #### Minor
+        - [Suggestion 1]
+        
+        ### ✅ Strengths
+        
+        - [Strength 1]
+        - [Strength 2]
+        
+        ### 📝 Recommendations
+        
+        1. [Recommendation 1]
+        2. [Recommendation 2]
+        3. [Recommendation 3]
+        
+        ### 🎯 Next Steps
+        
+        - [ ] Action item 1
+        - [ ] Action item 2
+        ```
+        
+        ---
+        
+        ## 🔍 What Gets Checked
+        
+        ### Integration Guide
+        - [ ] Clear quick command reference
+        - [ ] Step-by-step workflow explanation
+        - [ ] Examples included
+        - [ ] Troubleshooting section present
+        - [ ] FAQ section helpful
+        - [ ] Links working
+        - [ ] Instructions accurate
+        
+        ### Knowledge Articles
+        - [ ] Follow _KNOWLEDGE_TEMPLATE.md structure
+        - [ ] Have required sections (Overview, Problem, Solution, Examples)
+        - [ ] Include code examples where appropriate
+        - [ ] Have proper metadata (category, date, status)
+        - [ ] Are indexed in INDEX.md
+        - [ ] Have meaningful tags
+        - [ ] Include use cases (when to use, when NOT to use)
+        
+        ### Knowledge Base System
+        - [ ] INDEX.md is up-to-date
+        - [ ] All articles are categorized correctly
+        - [ ] No orphaned/unindexed articles
+        - [ ] No duplicate entries
+        - [ ] Category counts match actual files
+        - [ ] README.md explains process clearly
+        
+        ---
+        
+        ## 💡 Use Cases
+        
+        **Quality Check**
+        - Title: "Monthly knowledge base quality review"
+        - Document Focus: (leave empty for full scan)
+        
+        **New Article Review**
+        - Title: "Review new pattern article for completeness"
+        - Document Focus: "PATTERN_NEW_PATTERN_NAME"
+        
+        **Integration Guide Update**
+        - Title: "Verify integration guide after workflow changes"
+        - Document Focus: "COPILOT_INTEGRATION_GUIDE"
+        
+        **Focused Analysis**
+        - Title: "Deep dive on interface composition pattern"
+        - Document Focus: "PATTERN_INTERFACE_COMPOSITION_MULTI_PHASE_WORKFLOWS"
+        
+        ---
+        
+        ## 📚 Resources
+        
+        - **Integration Guide**: `docs/articles/agents/COPILOT_INTEGRATION_GUIDE.md`
+        - **Knowledge Index**: `docs/articles/INDEX.md`
+        - **Knowledge Template**: `docs/articles/_KNOWLEDGE_TEMPLATE.md`
+        - **Knowledge README**: `docs/articles/README.md`
+        - **Copilot Instructions**: `.github/copilot-instructions.md`

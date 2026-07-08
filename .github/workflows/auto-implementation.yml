@@ -1,0 +1,278 @@
+name: 🤖 Auto-Implementation Assistant
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Operation mode'
+        required: true
+        type: choice
+        options:
+          - auto-implement-next
+          - check-pending-updates
+          - review-code
+        default: 'check-pending-updates'
+
+permissions:
+  issues: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  # Job 1: Manual workflow to check and summarize pending work
+  check-pending-updates:
+    name: Check Pending Updates
+    runs-on: ubuntu-latest
+    if: github.event.inputs.mode == 'check-pending-updates'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Analyze pending updates
+        id: analyze
+        run: |
+          echo "## 📊 Pending Updates Analysis" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Count all specification files in the INDEX.md (table format)
+          TOTAL=$(grep '|.*\.md' docs/specs/pending/INDEX.md | grep -oP '\|\s*\K[A-Z_]+\.md(?=\s*\|)' | wc -l)
+          
+          echo "### 📈 Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- 📋 Total Features: **$TOTAL**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Show all pending items from the table
+          echo "### 🎯 Pending Features" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          grep '|.*\.md' docs/specs/pending/INDEX.md | grep -oP '\|\s*\K[A-Z_]+\.md(?=\s*\|)' >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Full index
+          echo "### 📋 Complete Index" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          cat docs/specs/pending/INDEX.md >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+      - name: Check session log
+        run: |
+          echo "## 📝 Recent Session Activity" >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          tail -n 50 SESSION_LOG.md >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+  # Job 2: Auto-implement next feature
+  auto-implement-next:
+    name: Auto-Implement Next Feature
+    runs-on: ubuntu-latest
+    if: github.event.inputs.mode == 'auto-implement-next'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Sync INDEX.md (remove stale entries)
+        run: |
+          echo "## 🔄 Synchronizing INDEX.md" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Run sync script to detect and archive stale entries
+          bash .github/scripts/sync_index.sh >> $GITHUB_STEP_SUMMARY 2>&1 || true
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+      - name: Find next feature to implement
+        id: find-feature
+        run: |
+          echo "## 🔍 Finding Next Feature to Implement" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Search for "Planned" spec files in order of priority: High → Medium → Low
+          echo "### 🔍 Searching Priority Levels" >> $GITHUB_STEP_SUMMARY
+          
+          # Try High Priority first
+          SPEC_FILE=$(sed -n '/## 🔴 High Priority/,/## 🟡 Medium Priority/p' docs/specs/pending/INDEX.md | grep 'Planned' | grep -oP '\|\s*\K[A-Z_0-9]+\.md(?=\s*\|)' | head -n 1)
+          PRIORITY="🔴 High"
+          
+          if [ -z "$SPEC_FILE" ]; then
+            echo "- 🔴 High Priority: No 'Planned' items" >> $GITHUB_STEP_SUMMARY
+            
+            # Try Medium Priority
+            SPEC_FILE=$(sed -n '/## 🟡 Medium Priority/,/## 🟢 Low Priority/p' docs/specs/pending/INDEX.md | grep 'Planned' | grep -oP '\|\s*\K[A-Z_0-9]+\.md(?=\s*\|)' | head -n 1)
+            PRIORITY="🟡 Medium"
+          else
+            echo "- 🔴 High Priority: Found candidate" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          if [ -z "$SPEC_FILE" ]; then
+            echo "- 🟡 Medium Priority: No 'Planned' items" >> $GITHUB_STEP_SUMMARY
+            
+            # Try Low Priority
+            SPEC_FILE=$(sed -n '/## 🟢 Low Priority/,/## Recently Completed/p' docs/specs/pending/INDEX.md | grep 'Planned' | grep -oP '\|\s*\K[A-Z_0-9]+\.md(?=\s*\|)' | head -n 1)
+            PRIORITY="🟢 Low"
+          fi
+          
+          if [ -z "$SPEC_FILE" ]; then
+            echo "- 🟢 Low Priority: No 'Planned' items" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "✅ No 'Planned' specification files found in any priority section" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**All pending updates are either completed or in progress. Nothing to do.**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "no_pending=true" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🎯 Found in $PRIORITY Priority" >> $GITHUB_STEP_SUMMARY
+          echo "**File**: \`$SPEC_FILE\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Verify file exists
+          if [ ! -f "docs/specs/pending/$SPEC_FILE" ]; then
+            echo "❌ Specification file not found: docs/specs/pending/$SPEC_FILE" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### 📁 Files in docs/specs/pending/:" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            ls -la docs/specs/pending/ >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            exit 1
+          fi
+          
+          echo "### ✅ Selected Feature" >> $GITHUB_STEP_SUMMARY
+          echo "**Priority**: $PRIORITY" >> $GITHUB_STEP_SUMMARY
+          echo "**Specification**: \`$SPEC_FILE\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Full path**: \`docs/specs/pending/$SPEC_FILE\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          echo "spec_file=$SPEC_FILE" >> $GITHUB_OUTPUT
+          echo "priority=$PRIORITY" >> $GITHUB_OUTPUT
+
+      - name: Check for existing issue
+        if: steps.find-feature.outputs.no_pending != 'true'
+        id: check-duplicate
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const specFile = '${{ steps.find-feature.outputs.spec_file }}';
+            
+            // Search for existing open issues with this spec file
+            const issues = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              labels: 'auto-implementation'
+            });
+            
+            // Check if any issue title contains this spec file
+            const existingIssue = issues.data.find(issue => 
+              issue.title.includes(specFile)
+            );
+            
+            if (existingIssue) {
+              core.notice(`⚠️ Issue already exists for ${specFile}: #${existingIssue.number}`);
+              core.setOutput('exists', 'true');
+              core.setOutput('issue_number', existingIssue.number);
+              core.setOutput('issue_url', existingIssue.html_url);
+            } else {
+              core.notice(`✅ No existing issue found for ${specFile}`);
+              core.setOutput('exists', 'false');
+            }
+
+      - name: Skip if duplicate
+        if: steps.find-feature.outputs.no_pending != 'true' && steps.check-duplicate.outputs.exists == 'true'
+        run: |
+          echo "## ⚠️ Duplicate Issue Detected" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "An issue already exists for this specification:" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Issue**: #${{ steps.check-duplicate.outputs.issue_number }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **URL**: ${{ steps.check-duplicate.outputs.issue_url }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Spec**: \`${{ steps.find-feature.outputs.spec_file }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Skipping issue creation to avoid duplicates.**" >> $GITHUB_STEP_SUMMARY
+          exit 0
+
+      - name: Create implementation issue
+        if: steps.find-feature.outputs.no_pending != 'true' && steps.check-duplicate.outputs.exists == 'false'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const specFile = '${{ steps.find-feature.outputs.spec_file }}';
+            const priority = '${{ steps.find-feature.outputs.priority }}';
+            
+            const issueBody = `## 🚀 Auto-Implementation Task
+            
+            **Priority**: ${priority}
+            **Specification**: \`docs/specs/pending/${specFile}\`
+            
+            ---
+            
+            ## 🤖 GitHub Copilot - START IMPLEMENTATION NOW
+            
+            **This issue is ready for immediate implementation. Please begin work.**
+            
+            ### 1. Read the Specification
+            \`\`\`bash
+            cat docs/specs/pending/${specFile}
+            \`\`\`
+            
+            ### 2. Check Current State
+            \`\`\`bash
+            cat SESSION_LOG.md
+            cat .github/copilot-instructions.md
+            \`\`\`
+            
+            ### 3. Update Status in INDEX.md
+            Change status from "Planned" to "In Progress"
+            
+            ### 4. Implement All Phases
+            
+            Follow the specification phases:
+            - ✅ Phase 1: Database models & migrations
+            - ✅ Phase 2: Service layer (business logic)
+            - ✅ Phase 3: GUI components
+            - ✅ Phase 4: Testing (unit + integration)
+            - ✅ Phase 5: Documentation
+            
+            ### 5. Test Implementation
+            \`\`\`bash
+            python src/gui/main.py
+            pytest tests/ -v
+            \`\`\`
+            
+            ### 6. Update Documentation
+            - Update SESSION_LOG.md
+            - Document all changes
+            
+            ### 7. Archive Specification
+            Move to \`docs/specs/archive/${specFile.replace('.md', '')}_IMPLEMENTED_\${date}.md\`
+            
+            ### 8. Complete
+            - Update INDEX.md status to "Completed"
+            - Close this issue with summary
+            
+            ---
+            
+            ## 📚 Resources
+            - **Copilot Agent**: Use "Developer" agent
+            - **Standards**: \`.github/copilot-instructions.md\`
+            - **Auto-Guide**: \`.github/AUTO_IMPLEMENTATION_GUIDE.md\`
+            
+            ---
+            
+            **GitHub Copilot**: Please start implementing this feature now using the Developer agent. Read the specification and follow all phases.
+            
+            _Use \`/implement\` command in GitHub Copilot Chat to begin._
+            `;
+            
+            const issue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `🚀 [AUTO] Implement ${specFile}`,
+              body: issueBody,
+              labels: ['enhancement', 'pending-update', 'auto-implementation', 'copilot']
+            });
+            
+            core.notice(`✅ Created implementation issue #${issue.data.number} - Copilot has been notified`);
+
+

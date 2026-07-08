@@ -1,0 +1,46 @@
+# Development Tools (Large Files - Setup Locally)
+# GitHub Copilot CLI executable (~200-400MB, platform-specific)
+# Each developer sets up locally - DO NOT commit to repository
+copilot-win32-x64/
+*.exe
+
+# AL Language Extension (~300MB)
+# Installed via VS Code extensions - DO NOT commit to repository
+.vscode/extensions/
+
+# AL Compiler and Build Artifacts
+.alpackages/
+*.app
+*.g.xlf
+rad.json
+*.flf
+.alcache
+.alpackages
+.altemplates
+.snapshots
+
+# Distribution outputs
+distribution/
+
+# Generated DOCX manuals (exclude from version control)
+/.github/manuals/*.docx
+
+# Keep DOCX templates (include in version control)
+!.github/docs/manual-templates/docx-templates/*.docx
+!.github/docs/manual-templates/samples/*.docx
+*.backup.*
+__pycache__/
+*.pyc
+# Claude Code local overrides (personal, not shared)
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/agent-memory/
+.claude/tool-map.local.json
+.mcp.json
+
+# MCP server runtime files
+knowledge-mcp-server/logs/
+knowledge-mcp-server/server.log
+knowledge-mcp-server/.venv/
+al-lsp-mcp-server/.venv/
+al-lsp-mcp-server/*.egg-info/

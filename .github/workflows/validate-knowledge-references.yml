@@ -1,0 +1,71 @@
+name: 📚 Validate Knowledge References
+
+# Ensures every non-superseded, non-AL knowledge article listed in
+# docs/articles/INDEX.md is referenced in copilot-instructions.md.
+#
+# Exempt from the check:
+#   - Articles marked (SUPERSEDED) in the title
+#   - Articles in new-knowledge/al/ (covered by the folder-level pointer in copilot-instructions.md)
+
+on:
+  pull_request:
+    paths:
+      - 'docs/articles/INDEX.md'
+      - 'docs/CONTENT_MAP.md'
+      - '.github/copilot-instructions.md'
+      - '.github/scripts/validate-knowledge-references.py'
+  push:
+    branches:
+      - main
+    paths:
+      - 'docs/articles/INDEX.md'
+      - 'docs/CONTENT_MAP.md'
+      - '.github/copilot-instructions.md'
+      - '.github/scripts/validate-knowledge-references.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-knowledge-references:
+    name: Knowledge References Audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run knowledge reference validation
+        id: validate
+        run: |
+          python .github/scripts/validate-knowledge-references.py
+
+      - name: Write step summary on success
+        if: always() && steps.validate.outcome == 'success'
+        run: |
+          echo "## ✅ Knowledge References Audit Passed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "All non-superseded, non-AL knowledge articles indexed in" >> $GITHUB_STEP_SUMMARY
+          echo "\`docs/articles/INDEX.md\` are referenced in" >> $GITHUB_STEP_SUMMARY
+          echo "\`.github/copilot-instructions.md\` or \`docs/CONTENT_MAP.md\`." >> $GITHUB_STEP_SUMMARY
+
+      - name: Write step summary on failure
+        if: always() && steps.validate.outcome == 'failure'
+        run: |
+          echo "## ❌ Knowledge References Audit Failed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "One or more knowledge articles listed in INDEX.md are not referenced" >> $GITHUB_STEP_SUMMARY
+          echo "in \`.github/copilot-instructions.md\` or \`docs/CONTENT_MAP.md\`. See job output above for the list." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Fix**: add a link to each missing article in the appropriate section of" >> $GITHUB_STEP_SUMMARY
+          echo "\`.github/copilot-instructions.md\` or \`docs/CONTENT_MAP.md\` and re-push." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Exemptions** (no individual reference required):" >> $GITHUB_STEP_SUMMARY
+          echo "- Articles with \`(SUPERSEDED)\` in their title" >> $GITHUB_STEP_SUMMARY
+          echo "- Articles in the \`al/\` subfolder (covered by folder-level pointer)" >> $GITHUB_STEP_SUMMARY

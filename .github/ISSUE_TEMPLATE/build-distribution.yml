@@ -1,0 +1,84 @@
+name: 🏗️ Build Distribution
+description: Request to build language-specific template distributions
+title: "[BUILD]: Build <language> distribution"
+labels: ["build-distribution", "automation"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Build Distribution Request
+        
+        Use this issue to trigger automatic builds of language-specific template distributions.
+        
+        The build process will:
+        - Generate clean template from main repository
+        - Exclude template development artifacts
+        - Validate distribution integrity
+        - Upload artifacts for download
+  
+  - type: dropdown
+    id: language
+    attributes:
+      label: Language
+      description: Which language distribution(s) to build?
+      options:
+        - All languages
+        - Python
+        - AL Language
+        - C#
+        - TypeScript
+        - Go
+      default: 0
+    validations:
+      required: true
+  
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: Build priority
+      options:
+        - Normal
+        - Urgent
+      default: 0
+    validations:
+      required: true
+  
+  - type: textarea
+    id: reason
+    attributes:
+      label: Reason for Build
+      description: Why is this build needed? (optional)
+      placeholder: |
+        e.g., "Template updates for Python framework"
+             "New features added to AL templates"
+             "Placeholder changes"
+    validations:
+      required: false
+  
+  - type: checkboxes
+    id: validation
+    attributes:
+      label: Build Options
+      description: Select build options
+      options:
+        - label: Run validation after build
+          required: false
+        - label: Create release artifacts
+          required: false
+  
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ### What happens next?
+        
+        1. ✅ Issue is created with `build-distribution` label
+        2. 🔄 GitHub Actions workflow automatically triggers
+        3. 🏗️ Distribution(s) built and validated
+        4. 📦 Artifacts uploaded to this issue
+        5. ✅ Issue automatically closed on success
+        
+        **Note**: Build typically takes 2-5 minutes depending on number of distributions.

@@ -1,0 +1,98 @@
+name: Compress Session Log
+
+on:
+  workflow_dispatch:  # Manual trigger
+    inputs:
+      keep_sessions:
+        description: 'Number of recent sessions to keep'
+        required: false
+        default: '5'
+        type: string
+      dry_run:
+        description: 'Dry run (preview without changes)'
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: '0 0 1 * *'  # Monthly on 1st day at midnight UTC
+
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Fetch full history
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      
+      - name: Display current status
+        run: |
+          echo "📊 Current SESSION_LOG.md size:"
+          wc -l SESSION_LOG.md
+          echo ""
+          echo "📁 Current directory structure:"
+          ls -la docs/ | grep session || echo "No session-archive directory yet"
+      
+      - name: Run compression (dry-run)
+        if: ${{ github.event.inputs.dry_run == 'true' }}
+        run: |
+          python .github/scripts/compress_session_log.py --dry-run --keep-sessions ${{ github.event.inputs.keep_sessions || '5' }}
+      
+      # For scheduled runs, github.event.inputs.dry_run will be null/undefined,
+      # so this step always runs on schedule (which is the intended behavior)
+      - name: Run compression (actual)
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        run: |
+          python .github/scripts/compress_session_log.py --force --keep-sessions ${{ github.event.inputs.keep_sessions || '5' }}
+      
+      - name: Check for changes
+        id: check
+        run: |
+          if [[ -n $(git status -s) ]]; then
+            echo "changes=true" >> $GITHUB_OUTPUT
+            echo "✅ Changes detected"
+          else
+            echo "changes=false" >> $GITHUB_OUTPUT
+            echo "ℹ️  No changes needed"
+          fi
+      
+      - name: Display changes
+        if: steps.check.outputs.changes == 'true'
+        run: |
+          echo "📝 Files changed:"
+          git status -s
+          echo ""
+          echo "📊 New SESSION_LOG.md size:"
+          wc -l SESSION_LOG.md
+      
+      - name: Commit and push changes
+        if: steps.check.outputs.changes == 'true' && github.event.inputs.dry_run != 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "chore: Compress session log [automated]
+          
+          - Archived old sessions to docs/session-archive/
+          - Kept last ${{ github.event.inputs.keep_sessions || '5' }} sessions in SESSION_LOG.md
+          - Updated archive index
+          
+          Automated by: .github/workflows/compress-sessions.yml"
+          git push
+      
+      - name: Summary
+        run: |
+          echo "## Compression Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [[ "${{ steps.check.outputs.changes }}" == "true" ]]; then
+            echo "✅ Session log compressed successfully" >> $GITHUB_STEP_SUMMARY
+            echo "📦 Archived sessions moved to docs/session-archive/" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "ℹ️  No compression needed" >> $GITHUB_STEP_SUMMARY
+          fi

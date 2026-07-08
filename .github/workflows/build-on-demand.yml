@@ -1,0 +1,198 @@
+name: Build Distribution on Demand
+
+on:
+  issues:
+    types: [opened, labeled]
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  check-trigger:
+    runs-on: ubuntu-latest
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      language: ${{ steps.check.outputs.language }}
+      issue_number: ${{ steps.check.outputs.issue_number }}
+    steps:
+      - name: Check if build should trigger
+        id: check
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issue = context.payload.issue;
+            const comment = context.payload.comment;
+            
+            let shouldBuild = false;
+            let language = 'all';
+            let issueNumber = null;
+            
+            // Trigger 1: Issue with build-distribution label
+            if (context.eventName === 'issues' && issue) {
+              const hasLabel = issue.labels.some(label => 
+                label.name === 'build-distribution'
+              );
+              
+              if (hasLabel && issue.state === 'open') {
+                shouldBuild = true;
+                issueNumber = issue.number;
+                
+                // Parse language from issue title or body
+                const text = (issue.title + ' ' + issue.body).toLowerCase();
+                if (text.includes('python')) language = 'python';
+                else if (text.includes('al language') || text.includes('al-')) language = 'al';
+                else if (text.includes('c#') || text.includes('csharp')) language = 'csharp';
+                else if (text.includes('typescript')) language = 'typescript';
+                else if (text.includes('go')) language = 'go';
+                
+                core.info(`✅ Build triggered by issue #${issue.number}`);
+              }
+            }
+            
+            // Trigger 2: Comment with /build command
+            if ((context.eventName === 'issue_comment' || 
+                 context.eventName === 'pull_request_review_comment') && comment) {
+              
+              const commentBody = comment.body.toLowerCase().trim();
+              
+              // Check for /build command
+              if (commentBody.startsWith('/build')) {
+                shouldBuild = true;
+                issueNumber = issue?.number || context.payload.pull_request?.number;
+                
+                // Parse language from command
+                if (commentBody.includes('python')) language = 'python';
+                else if (commentBody.includes('al')) language = 'al';
+                else if (commentBody.includes('csharp') || commentBody.includes('c#')) language = 'csharp';
+                else if (commentBody.includes('typescript')) language = 'typescript';
+                else if (commentBody.includes('go')) language = 'go';
+                else if (commentBody.includes('all')) language = 'all';
+                
+                core.info(`✅ Build triggered by /build command`);
+              }
+            }
+            
+            core.setOutput('should_build', shouldBuild);
+            core.setOutput('language', language);
+            core.setOutput('issue_number', issueNumber);
+            
+            return shouldBuild;
+
+  build:
+    needs: check-trigger
+    if: needs.check-trigger.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Acknowledge build request
+        uses: actions/github-script@v7
+        env:
+          ISSUE_NUMBER: ${{ needs.check-trigger.outputs.issue_number }}
+          LANGUAGE: ${{ needs.check-trigger.outputs.language }}
+        with:
+          script: |
+            const issueNumber = Number(process.env.ISSUE_NUMBER) || null;
+            const language = process.env.LANGUAGE;
+            
+            if (issueNumber) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `🔄 **Build Started**\n\nLanguage: \`${language}\`\n\nBuilding distribution(s)... Check workflow progress [here](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`
+              });
+            }
+      
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+      
+      - name: Validate distribution configs
+        run: python .github/scripts/build_distribution.py --validate
+      
+      - name: Build distribution(s)
+        run: |
+          LANGUAGE="${{ needs.check-trigger.outputs.language }}"
+          if [ "$LANGUAGE" = "all" ]; then
+            python .github/scripts/build_distribution.py
+          else
+            python .github/scripts/build_distribution.py --language "$LANGUAGE"
+          fi
+      
+      - name: Validate built distribution(s)
+        run: python .github/scripts/validate_distribution.py
+      
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: distributions-${{ needs.check-trigger.outputs.language }}
+          path: distribution/
+          retention-days: 30
+      
+      - name: Report success
+        if: success()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issueNumber = ${{ needs.check-trigger.outputs.issue_number }};
+            const language = '${{ needs.check-trigger.outputs.language }}';
+            
+            if (issueNumber) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `✅ **Build Complete**\n\nLanguage: \`${language}\`\n\n📦 Distributions built and validated successfully!\n\n[Download artifacts](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n\nClosing issue as complete.`
+              });
+              
+              // Close the issue
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                state: 'closed',
+                state_reason: 'completed'
+              });
+            }
+      
+      - name: Report failure
+        if: failure()
+        uses: actions/github-script@v7
+        env:
+          ISSUE_NUMBER: ${{ needs.check-trigger.outputs.issue_number }}
+          LANGUAGE: ${{ needs.check-trigger.outputs.language }}
+        with:
+          script: |
+            const issueNumber = Number(process.env.ISSUE_NUMBER) || null;
+            const language = process.env.LANGUAGE;
+            
+            if (issueNumber) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                body: `❌ **Build Failed**\n\nLanguage: \`${language}\`\n\nSomething went wrong during the build process.\n\n[View logs](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})\n\nPlease check the logs and try again.`
+              });
+              
+              // Add failure label
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                labels: ['build-failed']
+              });
+            }

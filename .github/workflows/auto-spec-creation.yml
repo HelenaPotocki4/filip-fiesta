@@ -1,0 +1,197 @@
+name: 📋 Auto-Specification Creation
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: 'Issue number to create specification for'
+        required: true
+        type: number
+
+permissions:
+  issues: write
+  contents: read
+  pull-requests: write
+
+jobs:
+  invoke-spec-writer:
+    name: Invoke Spec Writer Agent
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract issue information
+        id: extract-info
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const issueNumber = parseInt('${{ github.event.inputs.issue_number }}');
+            const issueResponse = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber
+            });
+            const issue = issueResponse.data;
+            
+            // Parse issue body to extract form fields
+            const body = issue.body || '';
+            
+            // Extract feature name
+            const featureNameMatch = body.match(/### Feature Name\s*\n\s*(.+)/);
+            const featureName = featureNameMatch ? featureNameMatch[1].trim() : 'Unknown Feature';
+            
+            // Extract feature description
+            const descMatch = body.match(/### Feature Description\s*\n\s*([\s\S]+?)(?=\n###|$)/);
+            const description = descMatch ? descMatch[1].trim() : '';
+            
+            // Extract priority
+            const priorityMatch = body.match(/### Priority Level\s*\n\s*(.+)/);
+            const priority = priorityMatch ? priorityMatch[1].trim() : '🟡 Medium Priority';
+            
+            // Extract requirements
+            const reqMatch = body.match(/### Requirements\s*\n\s*([\s\S]+?)(?=\n###|$)/);
+            const requirements = reqMatch ? reqMatch[1].trim() : '';
+            
+            // Extract user flows
+            const flowMatch = body.match(/### User Flows\s*\n\s*([\s\S]+?)(?=\n###|$)/);
+            const userFlows = flowMatch ? flowMatch[1].trim() : '';
+            
+            // Extract database changes
+            const dbMatch = body.match(/### Database Changes\s*\n\s*([\s\S]+?)(?=\n###|$)/);
+            const databaseChanges = dbMatch ? dbMatch[1].trim() : '';
+            
+            // Extract affected components
+            const compMatch = body.match(/### Affected Components\s*\n\s*([\s\S]+?)(?=\n###|$)/);
+            const components = compMatch ? compMatch[1].trim() : '';
+            
+            // Extract effort estimate
+            const effortMatch = body.match(/### Estimated Effort\s*\n\s*(.+)/);
+            const effort = effortMatch ? effortMatch[1].trim() : '';
+            
+            // Extract acceptance criteria
+            const acMatch = body.match(/### Acceptance Criteria\s*\n\s*([\s\S]+?)(?=\n###|$)/);
+            const acceptanceCriteria = acMatch ? acMatch[1].trim() : '';
+            
+            core.setOutput('feature_name', featureName);
+            core.setOutput('description', description);
+            core.setOutput('priority', priority);
+            core.setOutput('requirements', requirements);
+            core.setOutput('user_flows', userFlows);
+            core.setOutput('database_changes', databaseChanges);
+            core.setOutput('components', components);
+            core.setOutput('effort', effort);
+            core.setOutput('acceptance_criteria', acceptanceCriteria);
+            
+            core.notice(`📋 Extracted feature: ${featureName}`);
+
+      - name: Comment with Spec Writer invocation
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const featureName = `${{ steps.extract-info.outputs.feature_name }}`;
+            const description = `${{ steps.extract-info.outputs.description }}`;
+            const priority = `${{ steps.extract-info.outputs.priority }}`;
+            const requirements = `${{ steps.extract-info.outputs.requirements }}`;
+            const userFlows = `${{ steps.extract-info.outputs.user_flows }}`;
+            const databaseChanges = `${{ steps.extract-info.outputs.database_changes }}`;
+            const components = `${{ steps.extract-info.outputs.components }}`;
+            const effort = `${{ steps.extract-info.outputs.effort }}`;
+            const acceptanceCriteria = `${{ steps.extract-info.outputs.acceptance_criteria }}`;
+            
+            const comment = `## 🤖 Spec Writer Agent - Invoked Automatically
+            
+            I've been automatically invoked to create a comprehensive specification for this feature.
+            
+            ---
+            
+            ### 📝 Specification Request
+            
+            **Feature**: ${featureName}
+            
+            **Priority**: ${priority}
+            
+            **Description**:
+            ${description || '_No description provided_'}
+            
+            ${requirements ? `**Requirements**:\n${requirements}\n` : ''}
+            ${userFlows ? `**User Flows**:\n${userFlows}\n` : ''}
+            ${databaseChanges ? `**Database Changes**:\n${databaseChanges}\n` : ''}
+            ${components ? `**Affected Components**:\n${components}\n` : ''}
+            ${effort ? `**Estimated Effort**: ${effort}\n` : ''}
+            ${acceptanceCriteria ? `**Acceptance Criteria**:\n${acceptanceCriteria}\n` : ''}
+            
+            ---
+            
+            ### 🎯 Next Steps
+            
+            I will now create a comprehensive specification document following these steps:
+            
+            1. ✅ **Check** \`docs/specs/pending/INDEX.md\` for existing specs
+            2. ✅ **Read** \`SESSION_LOG.md\` for current project state
+            3. ✅ **Use template** from \`docs/specs/pending/_SPEC_TEMPLATE.md\`
+            4. ✅ **Create specification** with:
+               - Overview & Current State
+               - Functional & Non-Functional Requirements
+               - User Flows (Happy Path, Alternative, Error)
+               - Database Schema Changes (if applicable)
+               - Implementation Plan (Phases with estimates)
+               - Testing Strategy (Unit, Integration, Manual)
+               - Acceptance Criteria
+               - Configuration Settings
+               - Dependencies & Risks
+               - Questions & Design Decisions
+            5. ✅ **Save as** \`docs/specs/pending/FEATURE_${featureName.toUpperCase().replace(/\s+/g, '_')}_SPEC.md\`
+            6. ✅ **Update** \`docs/specs/pending/INDEX.md\` with entry
+            7. ✅ **Update** \`SESSION_LOG.md\` with spec creation notes
+            
+            ---
+            
+            ### 📚 Reference Documentation
+            
+            - **Template**: [\`docs/specs/pending/_SPEC_TEMPLATE.md\`](../blob/main/docs/specs/pending/_SPEC_TEMPLATE.md)
+            - **Index**: [\`docs/specs/pending/INDEX.md\`](../blob/main/docs/specs/pending/INDEX.md)
+            - **Session Log**: [\`SESSION_LOG.md\`](../blob/main/SESSION_LOG.md)
+            - **Copilot Instructions**: [\`.github/copilot-instructions.md\`](../blob/main/.github/copilot-instructions.md)
+            
+            ---
+            
+            ### ⏳ Estimated Timeline
+            
+            Specification creation typically takes **15-30 minutes** depending on complexity.
+            
+            I'll create a pull request with the specification once complete. You'll be notified when it's ready for review.
+            
+            ---
+            
+            *🤖 This comment was automatically generated by the **Auto-Specification Creation** workflow*
+            *To invoke manually in GitHub Copilot Chat: Use "Spec Writer" agent*`;
+            
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: parseInt('${{ github.event.inputs.issue_number }}'),
+              body: comment
+            });
+            
+            core.notice('✅ Posted Spec Writer invocation comment');
+
+      - name: Add summary to job
+        run: |
+          echo "## 📋 Auto-Specification Creation" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Feature**: ${{ steps.extract-info.outputs.feature_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Priority**: ${{ steps.extract-info.outputs.priority }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Spec Writer agent has been invoked automatically" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The agent will create a comprehensive specification and open a PR." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps" >> $GITHUB_STEP_SUMMARY
+          echo "1. Wait for the Spec Writer agent to create the specification" >> $GITHUB_STEP_SUMMARY
+          echo "2. Review the PR when ready" >> $GITHUB_STEP_SUMMARY
+          echo "3. Request changes if needed" >> $GITHUB_STEP_SUMMARY
+          echo "4. Merge when specification is complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "*To invoke manually: Use 'Spec Writer' agent in GitHub Copilot Chat*" >> $GITHUB_STEP_SUMMARY

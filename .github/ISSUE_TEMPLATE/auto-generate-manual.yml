@@ -1,0 +1,213 @@
+name: 📖 Create/Update User Manual
+description: Request AI to analyze recent changes and create or update user manual automatically
+title: "[MANUAL] Auto-generate manual for recent changes"
+labels: ["documentation", "manual", "auto-generate"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🤖 Automated Manual Creation/Update
+        
+        This issue triggers AI to:
+        1. **Analyze recent commits** - Review latest code changes
+        2. **Identify features** - Detect new or updated features
+        3. **Create/Update manual** - Generate beginner-friendly manual automatically
+        4. **No input required** - AI determines what needs documentation
+        
+        ---
+
+  - type: dropdown
+    id: action
+    attributes:
+      label: Action Type
+      description: What should the AI do?
+      options:
+        - Auto-detect (AI decides create vs update)
+        - Create new manual (for new feature)
+        - Update existing manual (for changes to existing feature)
+        - Create comprehensive manual (merge all modular manuals)
+      default: 0
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: Analysis Scope
+      description: How far back should AI analyze changes?
+      options:
+        - Last commit (most recent change only)
+        - Last 5 commits (recent work session)
+        - Last 10 commits (recent sprint)
+        - Last 20 commits (recent iteration)
+        - Since last manual update (all changes since last manual)
+        - Custom (specify in additional notes)
+      default: 1
+    validations:
+      required: true
+
+  - type: input
+    id: branch
+    attributes:
+      label: Branch to Analyze
+      description: Which branch to analyze (leave empty for current branch)
+      placeholder: "main, develop, feature/new-feature"
+    validations:
+      required: false
+
+  - type: input
+    id: feature_hint
+    attributes:
+      label: Feature Hint (Optional)
+      description: If you know which feature to document, specify it here
+      placeholder: "customer registration, invoice generation, etc."
+    validations:
+      required: false
+
+  - type: dropdown
+    id: manual_type
+    attributes:
+      label: Manual Type
+      description: What type of manual to generate?
+      options:
+        - Modular (per feature/module) - Recommended
+        - Comprehensive (entire application)
+        - Both (modular + comprehensive)
+      default: 0
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: also_generate_docx
+    attributes:
+      label: DOCX Generation
+      description: Also generate DOCX version after creating MD manual?
+      options:
+        - label: Generate DOCX version (English)
+        - label: Generate DOCX in multiple languages (specify in notes)
+
+  - type: textarea
+    id: additional_context
+    attributes:
+      label: Additional Context (Optional)
+      description: Any hints or context to help the AI understand what to document
+      placeholder: |
+        - Focus on specific module or feature area
+        - Important changes to highlight
+        - Known issues to document
+        - Specific user workflows to cover
+    validations:
+      required: false
+
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 🤖 What Happens Next
+        
+        After submitting this issue:
+        
+        1. **AI Agent Activates**: Manual Writer or Developer agent takes over
+        2. **Analyzes Changes**: Reviews commits, code changes, and new features
+        3. **Identifies Features**: Determines what needs documentation
+        4. **Creates/Updates Manual**: Writes beginner-friendly manual using template
+        5. **Commits to Branch**: Pushes manual to repository
+        6. **Updates This Issue**: Reports what was done with link to manual
+        
+        The AI will:
+        - ✅ Follow USER_MANUAL_TEMPLATE.md structure
+        - ✅ Write for non-technical users ("dummy-proof")
+        - ✅ Include step-by-step instructions with visual guides
+        - ✅ Add examples, FAQ, and troubleshooting
+        - ✅ Request your review when done
+        
+        ---
+        
+        ## 📋 AI Agent Instructions
+        
+        **For the AI Agent handling this issue:**
+        
+        ### Step 1: Analyze Recent Changes
+        ```bash
+        # Review recent commits based on scope selected
+        git log --oneline -n [scope] --stat
+        
+        # Identify changed files
+        git diff HEAD~[scope]..HEAD --name-only
+        
+        # Focus on implementation files (src/, lib/, etc.)
+        ```
+        
+        ### Step 2: Identify Features to Document
+        - Check commit messages for feature descriptions
+        - Look for new functions/classes/modules added
+        - Identify user-facing changes (UI, API, workflows)
+        - Check if manual already exists for this feature
+        
+        ### Step 3: Determine Manual Action
+        - **If no manual exists**: Create new modular manual
+        - **If manual exists**: Update with new information
+        - **If comprehensive requested**: Merge all modular manuals
+        
+        ### Step 4: Create/Update Manual
+        Use Manual Writer agent or follow these steps:
+        
+        ```
+        @workspace Act as {{PROJECT_NAME}} Manual Writer agent from .github/agents/manual-writer-agent.md
+        
+        Analyze the last [N] commits and create/update user manual for the feature(s) identified.
+        
+        Requirements:
+        - Use USER_MANUAL_TEMPLATE.md structure
+        - Write for complete beginners
+        - Include step-by-step instructions
+        - Add visual guides (ASCII art)
+        - Create complete example walkthrough
+        - Add FAQ and common problems
+        - Follow "grandmother test" standard
+        ```
+        
+        ### Step 5: Generate DOCX (If Requested)
+        ```bash
+        # If DOCX generation requested
+        python .github/scripts/convert-manual-to-docx.py \
+          --input docs/test-scenarios/USER_MANUAL_[FEATURE].md \
+          --output docs/manuals/USER_MANUAL_[FEATURE].docx \
+          --template docs/manual-templates/docx-templates/default-template.docx
+        ```
+        
+        ### Step 6: Report Back
+        Comment on this issue with:
+        - ✅ What feature(s) were documented
+        - ✅ Manual file path(s)
+        - ✅ Commit hash
+        - ✅ Request for user review
+        
+        Example:
+        ```markdown
+        ### ✅ Manual Created
+        
+        **Feature Documented**: Customer Registration
+        
+        **Manual Created**: `docs/test-scenarios/USER_MANUAL_CUSTOMER_REGISTRATION.md`
+        
+        **What's Included**:
+        - Step-by-step registration process
+        - Visual guides for each step
+        - Complete example walkthrough
+        - FAQ with 8 common questions
+        - Troubleshooting for 5 common problems
+        
+        **Commit**: abc1234
+        
+        **DOCX Version**: `docs/manuals/USER_MANUAL_CUSTOMER_REGISTRATION.docx`
+        
+        **Next Steps**: Please review the manual and provide feedback. Test by following the instructions as a non-technical user.
+        
+        Say "ok" or "looks good" if the manual is clear, or let me know what needs improvement.
+        ```
+        
+        ---
+        
+        **Ready to start!** Submit this issue and the AI will handle the rest. 🚀

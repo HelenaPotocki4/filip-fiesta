@@ -1,0 +1,64 @@
+# Go Distribution Configuration
+# Version: 1.0.0
+
+language: go
+display_name: "Go"
+description: "Go project template with Fyne, GORM, and testing package"
+
+# Go-specific files to include
+include_files:
+  - "*.go"
+  - "go.mod"
+  - "go.sum"
+  - "cmd/**/*.go"
+  - "internal/**/*.go"
+  - "pkg/**/*.go"
+  - "*_test.go"
+
+# Go-specific exclusions
+exclude_files:
+  # Exclude other language files
+  - "*.py"
+  - setup.py
+  - requirements.txt
+  - "*.cs"
+  - "*.csproj"
+  - "*.al"
+  - "app.json"
+  - "package.json"
+  - "tsconfig.json"
+  - "*.ts"
+  - "*.tsx"
+
+# Customizations for this language
+customizations:
+  copilot_instructions:
+    focus_language: "Go"
+    examples_to_keep:
+      - "Go"
+    examples_to_remove:
+      - "Python"
+      - "AL Language"
+      - "C#"
+      - "TypeScript"
+      - "Java"
+  
+  agents:
+    developer_agent:
+      expertise: "Go, Fyne, GORM, testing package, goroutines"
+      patterns: "Go conventions, gofmt, error handling"
+    
+    reviewer_agent:
+      focus: "Go idioms, error handling, concurrency patterns"
+
+# README customization
+readme_replacements:
+  "{{PROGRAMMING_LANGUAGE}}": "Go 1.20+"
+  "{{GUI_FRAMEWORK}}": "Fyne / Qt bindings"
+  "{{DATABASE_FRAMEWORK}}": "GORM"
+  "{{TEST_FRAMEWORK}}": "testing package"
+
+# Dependencies note
+dependencies_file: go.mod
+setup_command: "go mod download"
+run_command: "go run cmd/main.go"

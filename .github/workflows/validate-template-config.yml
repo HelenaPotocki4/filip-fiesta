@@ -1,0 +1,163 @@
+name: 🧪 Validate Template Configuration
+
+# Tests template configuration consistency on PRs and pushes
+
+on:
+  pull_request:
+    paths:
+      - '.github/copilot-instructions.md'
+      - '.github/template-config.*'
+      - '.github/workflows/initialize-copilot-instructions-plan-b.yml'
+      - '.github/scripts/validate-template-config.py'
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/copilot-instructions.md'
+      - '.github/template-config.*'
+      - '.github/workflows/initialize-copilot-instructions-plan-b.yml'
+      - '.github/scripts/validate-template-config.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Template Configuration
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Run validation script
+        id: validate
+        run: |
+          echo "🔍 Running template configuration validation..."
+          python .github/scripts/validate-template-config.py
+      
+      - name: Check for validation errors
+        if: failure()
+        run: |
+          echo "❌ Template validation failed!"
+          echo ""
+          echo "Common issues:"
+          echo "  1. Placeholder {{NAME}} used in template but not in config"
+          echo "  2. Config placeholder not used in template (unused)"
+          echo "  3. Schema property names don't match template placeholders"
+          echo ""
+          echo "Fix instructions:"
+          echo "  1. Check .github/PLACEHOLDER_MAPPING.md for correct names"
+          echo "  2. Ensure schema, config, and template are synchronized"
+          echo "  3. Run validation locally: python .github/scripts/validate-template-config.py"
+          exit 1
+      
+      - name: Summary
+        if: success()
+        run: |
+          echo "## ✅ Template Validation Passed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "All template placeholders are properly configured:" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Schema matches config structure" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ All template placeholders defined in config" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ YAML configuration keys properly defined" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Note**: Minor warnings (unused placeholders) are acceptable" >> $GITHUB_STEP_SUMMARY
+
+  test-sed-patterns:
+    name: Test YAML-Block SED Replacement Patterns
+    runs-on: ubuntu-latest
+    needs: validate
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Create test copilot-instructions.md
+        run: |
+          cp .github/copilot-instructions.md /tmp/test-copilot-instructions.md
+      
+      - name: Test sed replacements
+        run: |
+          echo "🧪 Testing sed replacement patterns..."
+          
+          FILE="/tmp/test-copilot-instructions.md"
+          
+          # Escape special characters for sed
+          escape_sed() {
+            printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/[\/&]/\\&/g'
+          }
+          
+          # Test all sed patterns from workflow
+          sed -i "s/^PROJECT_NAME: .*/PROJECT_NAME: \"$(escape_sed "Test Project")\"/" "$FILE"
+          sed -i "s/^PROJECT_DESCRIPTION: .*/PROJECT_DESCRIPTION: \"$(escape_sed "A test description")\"/" "$FILE"
+          sed -i "s/^AUTHOR: .*/AUTHOR: \"$(escape_sed "Test Author")\"/" "$FILE"
+          sed -i "s/^PRIMARY_LANGUAGE: .*/PRIMARY_LANGUAGE: \"$(escape_sed "Python")\"/" "$FILE"
+          sed -i "s/^TECH_STACK: .*/TECH_STACK: \"$(escape_sed "Python/Flask/PostgreSQL")\"/" "$FILE"
+          sed -i "s/^DATABASE: .*/DATABASE: \"$(escape_sed "PostgreSQL")\"/" "$FILE"
+          sed -i "s/^ARCHITECTURE_PATTERN: .*/ARCHITECTURE_PATTERN: \"$(escape_sed "Clean Architecture")\"/" "$FILE"
+          sed -i "s/^TARGET_AUDIENCE: .*/TARGET_AUDIENCE: \"$(escape_sed "developers")\"/" "$FILE"
+          sed -i "s/^DEPLOYMENT_MODEL: .*/DEPLOYMENT_MODEL: \"$(escape_sed "Cloud SaaS")\"/" "$FILE"
+          
+          echo "✅ All sed patterns executed successfully"
+      
+      - name: Verify replacements in YAML config block
+        run: |
+          echo "🔍 Verifying replacements in YAML config block..."
+          
+          FILE="/tmp/test-copilot-instructions.md"
+          YAML_FILE="/tmp/test-copilot-config.yaml"
+
+          # Intentionally validates the first YAML config block only, matching
+          # validate-template-config.py placeholder extraction scope.
+          awk '
+            BEGIN { in_yaml = 0; done = 0 }
+            !done && /^```ya?ml([[:space:]].*)?$/ { in_yaml = 1; next }
+            in_yaml && /^```[[:space:]]*$/ { done = 1; in_yaml = 0; exit }
+            in_yaml { print }
+          ' "$FILE" > "$YAML_FILE"
+
+          if [ ! -s "$YAML_FILE" ]; then
+            echo "❌ Failed to extract YAML configuration block"
+            exit 1
+          fi
+          
+          # Check if placeholders were replaced in YAML block
+          if grep -q '{{PROJECT_NAME}}' "$YAML_FILE"; then
+            echo "❌ PROJECT_NAME not replaced in YAML block"
+            exit 1
+          fi
+          
+          if grep -q '{{PRIMARY_LANGUAGE}}' "$YAML_FILE"; then
+            echo "❌ PRIMARY_LANGUAGE not replaced in YAML block"
+            exit 1
+          fi
+          
+          # Check if values were set correctly in YAML block
+          if ! grep -q 'PROJECT_NAME: "Test Project"' "$YAML_FILE"; then
+            echo "❌ PROJECT_NAME not set correctly in YAML block"
+            exit 1
+          fi
+          
+          if ! grep -q 'PRIMARY_LANGUAGE: "Python"' "$YAML_FILE"; then
+            echo "❌ PRIMARY_LANGUAGE not set correctly in YAML block"
+            exit 1
+          fi
+          
+          echo "✅ YAML-block replacements verified successfully"
+      
+      - name: Summary
+        if: success()
+        run: |
+          echo "## ✅ YAML-Block SED Pattern Tests Passed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "All sed replacement patterns work correctly for the primary YAML config block:" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Patterns match YAML keys" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ Special characters handled properly" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ YAML-block replacements verified" >> $GITHUB_STEP_SUMMARY

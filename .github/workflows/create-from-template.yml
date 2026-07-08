@@ -1,0 +1,182 @@
+name: Create New Project from Template
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: 'New project name (no spaces, e.g., MyApp or my-app)'
+        required: true
+        type: string
+      project_description:
+        description: 'Project description'
+        required: false
+        type: string
+        default: 'A professional Python desktop application'
+      author:
+        description: 'Author name'
+        required: false
+        type: string
+        default: 'Your Name'
+      create_repo:
+        description: 'Create new GitHub repository?'
+        required: true
+        type: boolean
+        default: false
+      repo_visibility:
+        description: 'Repository visibility (if creating)'
+        required: false
+        type: choice
+        options:
+          - private
+          - public
+        default: private
+
+jobs:
+  create-project:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout template
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      
+      - name: Validate project name
+        run: |
+          PROJECT_NAME="${{ inputs.project_name }}"
+          if [[ "$PROJECT_NAME" =~ [[:space:]] ]]; then
+            echo "❌ Error: Project name cannot contain spaces"
+            exit 1
+          fi
+          echo "✓ Project name valid: $PROJECT_NAME"
+      
+      - name: Copy template to new project
+        run: |
+          # Create new project directory
+          mkdir -p "../${{ inputs.project_name }}"
+          
+          # Copy template contents (exclude .git, node_modules, venv, etc.)
+          rsync -av --progress \
+            --exclude='.git' \
+            --exclude='node_modules' \
+            --exclude='venv' \
+            --exclude='__pycache__' \
+            --exclude='*.pyc' \
+            --exclude='logs' \
+            --exclude='data/*.db' \
+            --exclude='backups' \
+            --exclude='build' \
+            --exclude='dist' \
+            --exclude='*.egg-info' \
+            --exclude='*-Demo-Deployment' \
+            _PROJECT_TEMPLATE/ "../${{ inputs.project_name }}/"
+          
+          echo "✓ Template copied"
+      
+      - name: Replace placeholders
+        run: |
+          cd "../${{ inputs.project_name }}"
+          
+          # Replace {{PROJECT_NAME}}
+          find . -type f \( -name "*.md" -o -name "*.py" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" \) \
+            -exec sed -i "s/{{PROJECT_NAME}}/${{ inputs.project_name }}/g" {} +
+          
+          # Replace {{PROJECT_DESCRIPTION}}
+          find . -type f \( -name "*.md" -o -name "*.py" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" \) \
+            -exec sed -i "s/{{PROJECT_DESCRIPTION}}/${{ inputs.project_description }}/g" {} +
+          
+          # Replace {{AUTHOR}}
+          find . -type f \( -name "*.md" -o -name "*.py" -o -name "*.txt" -o -name "*.yml" -o -name "*.yaml" \) \
+            -exec sed -i "s/{{AUTHOR}}/${{ inputs.author }}/g" {} +
+          
+          echo "✓ Placeholders replaced"
+      
+      - name: Run setup script
+        run: |
+          cd "../${{ inputs.project_name }}"
+          python setup.py || echo "⚠️  Setup script encountered issues (non-critical)"
+          echo "✓ Project structure initialized"
+      
+      - name: Initialize Git repository
+        run: |
+          cd "../${{ inputs.project_name }}"
+          git init
+          git config user.name "${{ inputs.author }}"
+          git config user.email "${{ github.actor }}@users.noreply.github.com"
+          git add .
+          git commit -m "Initial commit from template"
+          echo "✓ Git repository initialized"
+      
+      - name: Create GitHub repository (if requested)
+        if: inputs.create_repo == true
+        env:
+          GH_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+        run: |
+          cd "../${{ inputs.project_name }}"
+          
+          # Check if PAT is available
+          if [ -z "$GH_TOKEN" ]; then
+            echo "❌ Error: PERSONAL_ACCESS_TOKEN secret not found"
+            echo ""
+            echo "To create GitHub repositories, you need to:"
+            echo "1. Create a Personal Access Token with 'repo' scope"
+            echo "2. Add it as repository secret: PERSONAL_ACCESS_TOKEN"
+            echo ""
+            echo "For now, download the artifact and push manually."
+            exit 1
+          fi
+          
+          # Create repository
+          gh repo create "${{ github.actor }}/${{ inputs.project_name }}" \
+            --${{ inputs.repo_visibility }} \
+            --description "${{ inputs.project_description }}" \
+            --source=. \
+            --push
+          
+          echo "✓ GitHub repository created and pushed"
+      
+      - name: Create project artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.project_name }}
+          path: ../${{ inputs.project_name }}
+          retention-days: 7
+      
+      - name: Summary
+        run: |
+          echo "## 🎉 Project Created Successfully!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Project Name:** ${{ inputs.project_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Description:** ${{ inputs.project_description }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Author:** ${{ inputs.author }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          if [[ "${{ inputs.create_repo }}" == "true" ]]; then
+            echo "**Repository:** https://github.com/${{ github.actor }}/${{ inputs.project_name }}" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
+            echo "1. Clone your new repository:" >> $GITHUB_STEP_SUMMARY
+            echo "   \`\`\`bash" >> $GITHUB_STEP_SUMMARY
+            echo "   git clone https://github.com/${{ github.actor }}/${{ inputs.project_name }}.git" >> $GITHUB_STEP_SUMMARY
+            echo "   cd ${{ inputs.project_name }}" >> $GITHUB_STEP_SUMMARY
+            echo "   \`\`\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "### Next Steps:" >> $GITHUB_STEP_SUMMARY
+            echo "1. Download the project artifact from this workflow run" >> $GITHUB_STEP_SUMMARY
+            echo "2. Extract to your desired location" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "2. Set up virtual environment:" >> $GITHUB_STEP_SUMMARY
+          echo "   \`\`\`bash" >> $GITHUB_STEP_SUMMARY
+          echo "   python -m venv venv" >> $GITHUB_STEP_SUMMARY
+          echo "   source venv/bin/activate  # On Windows: venv\\Scripts\\activate" >> $GITHUB_STEP_SUMMARY
+          echo "   pip install -r requirements.txt" >> $GITHUB_STEP_SUMMARY
+          echo "   \`\`\`" >> $GITHUB_STEP_SUMMARY
+          echo "3. Start coding with your Copilot agents!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🤖 Your Copilot Agents:" >> $GITHUB_STEP_SUMMARY
+          echo "- **@${{ inputs.project_name }} Developer** - For implementation" >> $GITHUB_STEP_SUMMARY
+          echo "- **@${{ inputs.project_name }} Reviewer** - For specs and reviews" >> $GITHUB_STEP_SUMMARY

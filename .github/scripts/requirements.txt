@@ -1,0 +1,8 @@
+# Template Management Scripts Requirements
+# Install with: pip install -r scripts/requirements.txt
+#
+# These dependencies are only needed for template initialization
+# and management scripts. They are NOT required for projects
+# created from this template.
+
+PyYAML>=6.0.0               # YAML parsing (for workflow verification and config scripts)

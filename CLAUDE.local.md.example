@@ -1,0 +1,22 @@
+# Personal Claude Code Overrides (TEMPLATE)
+#
+# Copy this file to CLAUDE.local.md (which is gitignored) to add
+# personal context that won't be shared with the team.
+
+## My Context
+<!-- Uncomment and customize what's relevant to you -->
+
+# - I prefer responses in [language]
+# - My editor: VS Code / Cursor / Neovim
+# - I'm currently working on: [specific feature or area]
+# - My local dev environment: Windows / macOS / Linux
+
+## Personal Preferences
+# - I prefer concise explanations over detailed ones
+# - Always show me the full file path when referencing files
+# - Run tests automatically after making changes
+
+## Local Environment
+# - My database is at: postgresql://localhost:5432/mydb
+# - API server runs on: http://localhost:8000
+# - Frontend dev server: http://localhost:3000

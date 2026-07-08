@@ -1,0 +1,81 @@
+# AL Language (Business Central) Distribution Configuration
+# Version: 1.0.0
+
+language: al
+display_name: "AL Language (Business Central)"
+description: "Business Central AL Language template with multi-app support"
+
+# AL-specific files to include
+include_files:
+  - "*.al"
+  - "app.json"
+  - "launch.json"
+  - ".vscode/**"
+  - ".alpackages/**"
+  - "translations/**/*.xlf"
+
+# AL-specific exclusions
+exclude_files:
+  # Exclude other language files
+  - "*.py"
+  - setup.py
+  - requirements.txt
+  - "*.cs"
+  - "*.csproj"
+  - "go.mod"
+  - "package.json"
+  - "tsconfig.json"
+
+# AL Language special considerations
+multi_app_support: true
+app_structure:
+  # AL can have multiple apps in one repo
+  # Each app has its own app.json
+  detect_by: "app.json"
+  example_structure: |
+    App1/
+      ├── app.json
+      ├── src/
+      │   ├── Tables/
+      │   ├── Pages/
+      │   └── Codeunits/
+    App2/
+      ├── app.json
+      └── src/
+
+# Customizations for this language
+customizations:
+  copilot_instructions:
+    focus_language: "AL Language"
+    examples_to_keep:
+      - "AL Language"
+      - "Business Central"
+    examples_to_remove:
+      - "Python"
+      - "C#"
+      - "TypeScript"
+      - "Go"
+      - "Java"
+  
+  agents:
+    developer_agent:
+      expertise: "AL Language, Business Central, AL Tables, Pages, Codeunits"
+      patterns: "Microsoft AL Guidelines, BC best practices"
+    
+    reviewer_agent:
+      focus: "AL code quality, naming conventions, BC patterns"
+
+# README customization
+readme_replacements:
+  "{{PROGRAMMING_LANGUAGE}}": "AL Language"
+  "{{TECH_STACK}}": "AL Language"
+  "{{GUI_FRAMEWORK}}": "BC Web Client (Built-in)"
+  "{{DATABASE}}": "Business Central Database (Built-in)"
+  "{{DATABASE_FRAMEWORK}}": "AL Tables"
+  "{{TEST_FRAMEWORK}}": "AL Test Codeunits"
+  "{{ARCHITECTURE_PATTERN}}": "BC Extension Architecture"
+
+# Dependencies note
+dependencies_file: app.json
+setup_command: "Open in VS Code with AL extension"
+run_command: "F5 to publish to BC"

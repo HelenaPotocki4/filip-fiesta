@@ -1,0 +1,64 @@
+# Python Distribution Configuration
+# Version: 1.0.0
+
+language: python
+display_name: "Python"
+description: "Python project template with PyQt6, SQLAlchemy, and pytest"
+
+# Python-specific files to include
+include_files:
+  - setup.py
+  - requirements.txt
+  - "*.py"
+  - src/**/*.py
+  - tests/**/*.py
+
+# Python-specific exclusions
+exclude_files:
+  # Exclude non-Python language files
+  - "*.cs"
+  - "*.csproj"
+  - "*.al"
+  - "app.json"
+  - "launch.json"
+  - "go.mod"
+  - "go.sum"
+  - "package.json"
+  - "tsconfig.json"
+  - "*.tsx"
+  - "*.jsx"
+
+# Customizations for this language
+customizations:
+  copilot_instructions:
+    # Paths to customize in copilot-instructions.md
+    focus_language: Python
+    examples_to_keep:
+      - Python
+    examples_to_remove:
+      - "AL Language"
+      - "C#"
+      - "TypeScript"
+      - "Go"
+      - "Java"
+  
+  agents:
+    # Agent customizations
+    developer_agent:
+      expertise: "Python, PyQt6, SQLAlchemy, pytest"
+      patterns: "Python best practices, PEP 8"
+    
+    reviewer_agent:
+      focus: "Python code quality, type hints, docstrings"
+
+# README customization
+readme_replacements:
+  "{{PROGRAMMING_LANGUAGE}}": "Python 3.10+"
+  "{{GUI_FRAMEWORK}}": "PyQt6"
+  "{{DATABASE_FRAMEWORK}}": "SQLAlchemy"
+  "{{TEST_FRAMEWORK}}": "pytest"
+
+# Dependencies note
+dependencies_file: requirements.txt
+setup_command: "pip install -r requirements.txt"
+run_command: "python src/main.py"

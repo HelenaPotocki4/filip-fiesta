@@ -1,0 +1,58 @@
+# Main Distribution Build Configuration
+# Version: 1.0.0
+
+# Supported languages for distribution generation
+languages:
+  - python
+  - al
+  - csharp
+  - typescript
+  - go
+
+# Distribution output directory
+output_dir: distribution
+
+# Default settings
+defaults:
+  # Preserve placeholders (don't replace them)
+  preserve_placeholders: true
+  
+  # Clean docs/specs/pending/ but keep structure
+  clean_pending_updates: true
+  
+  # Clean SESSION_LOG.md (provide empty template)
+  clean_session_log: true
+  
+  # Create empty INDEX.md in pending-updates
+  create_empty_index: true
+
+# Files to always include (override exclusions)
+always_include:
+  - README.md
+  - SESSION_LOG.md
+  - setup.py
+  - requirements.txt
+  - .github/
+
+# Template replacement for cleaned files
+templates:
+  session_log:
+    source: SESSION_LOG.md
+    clean: true
+    keep_structure: true
+    remove_entries: true
+  
+  pending_updates_index:
+    source: docs/specs/pending/INDEX.md
+    clean: true
+    keep_structure: true
+    remove_entries: true
+
+# Post-processing steps
+post_process:
+  # Validate no template artifacts remain
+  - validate_clean
+  # Ensure all placeholders preserved
+  - validate_placeholders
+  # Check required files exist
+  - validate_structure

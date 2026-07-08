@@ -1,0 +1,145 @@
+name: 📝 Session Log Reminder
+
+on:
+  schedule:
+    # Every day at end of work day (6 PM)
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  session-reminder:
+    name: Remind to Update Session Log
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for uncommitted changes
+        id: check-changes
+        run: |
+          # Check if there are recent commits today
+          TODAY=$(date +%Y-%m-%d)
+          RECENT_COMMITS=$(git log --since="$TODAY 00:00" --oneline | wc -l)
+          
+          echo "recent_commits=$RECENT_COMMITS" >> $GITHUB_OUTPUT
+          
+          # Check when SESSION_LOG.md was last updated
+          LAST_UPDATE=$(git log -1 --format="%ad" --date=short SESSION_LOG.md || echo "never")
+          echo "last_update=$LAST_UPDATE" >> $GITHUB_OUTPUT
+
+      - name: Check for in-progress features
+        id: check-progress
+        run: |
+          IN_PROGRESS=$(grep "In Progress" docs/specs/pending/INDEX.md | wc -l || echo "0")
+          echo "in_progress=$IN_PROGRESS" >> $GITHUB_OUTPUT
+
+      - name: Create reminder issue
+        if: steps.check-changes.outputs.recent_commits > 0
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const recentCommits = '${{ steps.check-changes.outputs.recent_commits }}';
+            const lastUpdate = '${{ steps.check-changes.outputs.last_update }}';
+            const inProgress = '${{ steps.check-progress.outputs.in_progress }}';
+            const today = new Date().toISOString().split('T')[0];
+            
+            // Only create reminder if SESSION_LOG.md hasn't been updated today
+            if (lastUpdate === today) {
+              core.notice('SESSION_LOG.md already updated today');
+              return;
+            }
+            
+            const issueBody = `## 📝 Session Log Update Reminder
+            
+            **Date**: ${new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+            
+            ---
+            
+            ## 📊 Today's Activity
+            
+            - **Commits made today**: ${recentCommits}
+            - **Features in progress**: ${inProgress}
+            - **SESSION_LOG.md last updated**: ${lastUpdate}
+            
+            ${lastUpdate !== today ? '⚠️ **SESSION_LOG.md needs updating!**' : '✅ Session log is current'}
+            
+            ---
+            
+            ## ✅ End-of-Session Checklist
+            
+            ### 1. Update SESSION_LOG.md
+            
+            Add a new session entry with:
+            
+            \`\`\`markdown
+            ## Session: ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+            
+            ### Work Completed
+            - ✅ [What you implemented/fixed]
+            - ✅ [What you tested]
+            - ✅ [What you documented]
+            
+            ### Files Modified
+            - src/[file1].py
+            - src/[file2].py
+            - tests/[test_file].py
+            
+            ### Testing Results
+            - Unit tests: X passing
+            - Integration tests: Y passing
+            - Manual testing: [scenarios tested]
+            
+            ### Known Issues
+            - [Any issues discovered]
+            
+            ### Next Steps
+            - [ ] [What needs to be done next]
+            \`\`\`
+            
+            ### 2. Update Pending Updates Status
+            
+            If you worked on a feature from \`docs/specs/pending/INDEX.md\`:
+            - Update status (Planned → In Progress → Completed)
+            - Note any blockers
+            - Update estimated vs actual time
+            
+            ### 3. Archive Completed Specifications
+            
+            If feature is complete:
+            \`\`\`bash
+            mv docs/specs/pending/FEATURE_X_SPEC.md \\
+               docs/specs/archive/FEATURE_X_SPEC_IMPLEMENTED_${today}.md
+            \`\`\`
+            
+            ### 4. Commit Changes
+            
+            \`\`\`bash
+            git add SESSION_LOG.md docs/specs/pending/INDEX.md
+            git commit -m "docs: update session log for ${today}"
+            git push
+            \`\`\`
+            
+            ---
+            
+            ## 📚 Session Hygiene Resources
+            
+            - **Session Log Template**: \`SESSION_LOG.md\` (see existing entries)
+            - **Pending Updates**: \`docs/specs/pending/INDEX.md\`
+            - **Archive**: \`docs/specs/archive/\` (completed specs)
+            
+            ---
+            
+            **This is an automated reminder. Close this issue after updating the session log.**
+            `;
+            
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: \`📝 Session Log Reminder - \${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\`,
+              body: issueBody,
+              labels: ['documentation', 'reminder']
+            });

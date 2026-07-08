@@ -1,0 +1,45 @@
+# {{PROJECT_NAME}} - Project Requirements
+#
+# This file is a TEMPLATE. After initialization, it will contain
+# your project's actual dependencies based on your chosen language/framework.
+#
+# For Python projects, typical dependencies include:
+# - Your GUI framework (PyQt6, Tkinter, etc.)
+# - Your ORM/database library (SQLAlchemy, Django ORM, etc.)
+# - Your test framework (pytest, unittest, etc.)
+#
+# For non-Python projects, delete this file and use your language's
+# package manager (package.json, *.csproj, pom.xml, go.mod, etc.)
+
+# === CORE FRAMEWORK (uncomment/customize for your project) ===
+# PyQt6>=6.6.0                # GUI framework
+# SQLAlchemy>=2.0.0           # ORM for database
+# python-dotenv>=1.0.0        # Environment variables
+
+# === SECURITY ===
+# bcrypt>=4.1.0               # Password hashing
+
+# === UTILITIES ===
+# python-dateutil>=2.8.2      # Date manipulation
+# requests>=2.31.0            # HTTP requests
+
+# === TESTING ===
+# pytest>=7.4.0               # Testing framework
+# pytest-cov>=4.1.0           # Coverage reporting
+
+# === DEVELOPMENT ===
+# black>=23.0.0               # Code formatting
+# flake8>=6.0.0               # Linting
+# mypy>=1.0.0                 # Type checking
+
+# === DEPLOYMENT ===
+# pyinstaller>=6.0.0          # Build standalone executables
+
+# === OPTIONAL: API Development ===
+# fastapi>=0.104.0            # REST API framework
+# uvicorn>=0.24.0             # ASGI server
+# pydantic>=2.5.0             # Data validation
+
+# === OPTIONAL: Reporting ===
+# reportlab>=4.0.0            # PDF generation
+# openpyxl>=3.1.0             # Excel support

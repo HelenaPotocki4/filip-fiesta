@@ -1,0 +1,354 @@
+name: 🔧 Initialize Copilot Instructions (Legacy)
+
+# ⚠️ DEPRECATED: This workflow is complex and may have permission issues.
+# 
+# ✅ RECOMMENDED: Use "Initialize Copilot Instructions (Plan B - Minimal)" instead
+#    - Simpler (1 file updated vs dozens)
+#    - More reliable (no PR permission issues)
+#    - Faster (<1 minute vs 2-3 minutes)
+#    - Works for all language types
+#
+# This legacy workflow is kept for backward compatibility but is not maintained.
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: 'Project Name'
+        required: true
+        type: string
+      primary_language:
+        description: 'Primary Programming Language'
+        required: true
+        type: choice
+        options:
+          - Python
+          - C#
+          - Java
+          - TypeScript
+          - BC AL
+          - Go
+          - Rust
+          - Other
+      tech_stack:
+        description: 'Technology Stack (comma-separated)'
+        required: true
+        type: string
+      database:
+        description: 'Database System'
+        required: true
+        type: string
+      architecture:
+        description: 'Architecture Pattern'
+        required: true
+        type: choice
+        options:
+          - '3-Layer'
+          - 'MVC'
+          - 'MVVM'
+          - 'Clean Architecture'
+          - 'Microservices'
+      needs_localization:
+        description: 'Multi-language support needed?'
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # Note: pull-requests: write removed - workflow uses direct commit instead of PR
+
+jobs:
+  initialize-instructions:
+    name: Generate Customized Copilot Instructions
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      
+      - name: Validate copilot-instructions.md exists
+        id: check-file
+        run: |
+          if [ ! -f ".github/copilot-instructions.md" ]; then
+            echo "❌ Error: .github/copilot-instructions.md not found"
+            echo "Please ensure you're using the project template"
+            exit 1
+          fi
+          echo "✅ Found copilot-instructions.md"
+      
+      - name: Backup original file
+        run: |
+          cp .github/copilot-instructions.md .github/copilot-instructions.md.backup
+          echo "📦 Created backup: .github/copilot-instructions.md.backup"
+      
+      - name: Replace placeholders
+        run: |
+          echo "🔄 Replacing placeholders with project-specific values..."
+          
+          # Store inputs in variables for easier handling
+          PROJECT_NAME="${{ github.event.inputs.project_name }}"
+          PRIMARY_LANG="${{ github.event.inputs.primary_language }}"
+          TECH_STACK="${{ github.event.inputs.tech_stack }}"
+          DATABASE="${{ github.event.inputs.database }}"
+          ARCHITECTURE="${{ github.event.inputs.architecture }}"
+          
+          # Replace core placeholders
+          sed -i "s/{{PROJECT_NAME}}/$PROJECT_NAME/g" .github/copilot-instructions.md
+          sed -i "s/{{LANGUAGE}}/$PRIMARY_LANG/g" .github/copilot-instructions.md
+          sed -i "s/{{TECH_STACK}}/$TECH_STACK/g" .github/copilot-instructions.md
+          sed -i "s/{{DATABASE}}/$DATABASE/g" .github/copilot-instructions.md
+          sed -i "s/{{ARCHITECTURE_PATTERN}}/$ARCHITECTURE/g" .github/copilot-instructions.md
+          
+          # Set language-specific defaults based on primary language
+          case "$PRIMARY_LANG" in
+            "Python")
+              sed -i "s/{{GUI_FRAMEWORK}}/PyQt6 or Tkinter/g" .github/copilot-instructions.md
+              sed -i "s/{{ORM_FRAMEWORK}}/SQLAlchemy/g" .github/copilot-instructions.md
+              sed -i "s/{{TEST_FRAMEWORK}}/pytest/g" .github/copilot-instructions.md
+              sed -i "s/{{STYLE_GUIDE}}/PEP 8/g" .github/copilot-instructions.md
+              ;;
+            "C#")
+              sed -i "s/{{GUI_FRAMEWORK}}/WPF or WinForms/g" .github/copilot-instructions.md
+              sed -i "s/{{ORM_FRAMEWORK}}/Entity Framework/g" .github/copilot-instructions.md
+              sed -i "s/{{TEST_FRAMEWORK}}/xUnit or NUnit/g" .github/copilot-instructions.md
+              sed -i "s/{{STYLE_GUIDE}}/Microsoft C# Coding Conventions/g" .github/copilot-instructions.md
+              ;;
+            "Java")
+              sed -i "s/{{GUI_FRAMEWORK}}/JavaFX or Swing/g" .github/copilot-instructions.md
+              sed -i "s/{{ORM_FRAMEWORK}}/Hibernate/g" .github/copilot-instructions.md
+              sed -i "s/{{TEST_FRAMEWORK}}/JUnit/g" .github/copilot-instructions.md
+              sed -i "s/{{STYLE_GUIDE}}/Google Java Style Guide/g" .github/copilot-instructions.md
+              ;;
+            "TypeScript")
+              sed -i "s/{{GUI_FRAMEWORK}}/React or Angular or Vue/g" .github/copilot-instructions.md
+              sed -i "s/{{ORM_FRAMEWORK}}/TypeORM or Prisma/g" .github/copilot-instructions.md
+              sed -i "s/{{TEST_FRAMEWORK}}/Jest/g" .github/copilot-instructions.md
+              sed -i "s/{{STYLE_GUIDE}}/Airbnb JavaScript Style Guide/g" .github/copilot-instructions.md
+              ;;
+            "BC AL")
+              sed -i "s/{{GUI_FRAMEWORK}}/Business Central Web Client/g" .github/copilot-instructions.md
+              sed -i "s/{{ORM_FRAMEWORK}}/AL Table Extensions/g" .github/copilot-instructions.md
+              sed -i "s/{{TEST_FRAMEWORK}}/AL Test Tool/g" .github/copilot-instructions.md
+              sed -i "s/{{STYLE_GUIDE}}/Microsoft AL Coding Guidelines/g" .github/copilot-instructions.md
+              ;;
+            *)
+              sed -i "s/{{GUI_FRAMEWORK}}/[Specify GUI framework]/g" .github/copilot-instructions.md
+              sed -i "s/{{ORM_FRAMEWORK}}/[Specify ORM framework]/g" .github/copilot-instructions.md
+              sed -i "s/{{TEST_FRAMEWORK}}/[Specify test framework]/g" .github/copilot-instructions.md
+              sed -i "s/{{STYLE_GUIDE}}/[Specify coding style guide]/g" .github/copilot-instructions.md
+              ;;
+          esac
+          
+          echo "✅ Placeholders replaced successfully"
+      
+      - name: Remove unused language examples
+        if: github.event.inputs.primary_language != 'Other'
+        run: |
+          echo "🧹 Removing examples for unused languages..."
+          
+          PRIMARY_LANG="${{ github.event.inputs.primary_language }}"
+          
+          # Keep only examples for the primary language
+          # This is a simplified approach - in reality you might want to keep multiple
+          echo "Keeping examples for: $PRIMARY_LANG"
+          echo "Note: Manual review recommended to remove unused language sections"
+      
+      - name: Handle localization section
+        run: |
+          if [ "${{ github.event.inputs.needs_localization }}" = "false" ]; then
+            echo "🌐 Marking localization as optional..."
+            sed -i 's/CRITICAL: All user-facing strings/OPTIONAL: User-facing strings/g' .github/copilot-instructions.md
+            sed -i 's/MUST use localization/MAY use localization/g' .github/copilot-instructions.md
+          else
+            echo "🌐 Keeping localization as required"
+          fi
+      
+      - name: Add customization notice
+        run: |
+          cat << 'EOF' > /tmp/notice.txt
+          
+          ---
+          
+          ## 🔧 Customization Notice
+          
+          **This file was auto-generated** from the project template on $(date +"%Y-%m-%d %H:%M UTC")
+          
+          **Configuration:**
+          - Project: ${{ github.event.inputs.project_name }}
+          - Language: ${{ github.event.inputs.primary_language }}
+          - Tech Stack: ${{ github.event.inputs.tech_stack }}
+          - Database: ${{ github.event.inputs.database }}
+          - Architecture: ${{ github.event.inputs.architecture }}
+          
+          **Next Steps:**
+          1. Review all `TODO:` markers in this file
+          2. Customize sections specific to your project
+          3. Remove language examples you're not using
+          4. Add project-specific requirements
+          5. Update database schema section
+          6. Define your user roles and permissions
+          7. Set security requirements
+          
+          **Backup:** Original file saved as `.github/copilot-instructions.md.backup`
+          
+          ---
+          
+          EOF
+          
+          # Insert notice at the top of the file (after the first few lines)
+          sed -i '10r /tmp/notice.txt' .github/copilot-instructions.md
+      
+      - name: Commit and Push Changes
+        id: commit-and-push
+        run: |
+          echo "📦 Committing and pushing changes..."
+          
+          # Configure git
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # Sanitize project name for branch name (replace spaces and special chars with hyphens, lowercase)
+          PROJECT_NAME_SANITIZED=$(echo "${{ github.event.inputs.project_name }}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//')
+          
+          # Create and checkout branch
+          BRANCH_NAME="init/copilot-instructions-${PROJECT_NAME_SANITIZED}"
+          git checkout -b "$BRANCH_NAME"
+          
+          # Stage and commit changes
+          git add .
+          git commit -m "Initialize copilot-instructions.md for ${{ github.event.inputs.project_name }}" \
+            -m "" \
+            -m "- Replaced placeholders with project-specific values" \
+            -m "- Set language to ${{ github.event.inputs.primary_language }}" \
+            -m "- Configured tech stack: ${{ github.event.inputs.tech_stack }}" \
+            -m "- Database: ${{ github.event.inputs.database }}" \
+            -m "- Architecture: ${{ github.event.inputs.architecture }}" \
+            -m "" \
+            -m "Next: Review TODOs and customize further"
+          
+          # Push branch with remote change handling
+          echo "🔄 Pushing branch to remote..."
+          
+          # Fetch remote to check if branch exists
+          git fetch origin "$BRANCH_NAME" 2>/dev/null || true
+          
+          # Check if remote branch exists
+          if git ls-remote --heads origin "$BRANCH_NAME" | grep -q "$BRANCH_NAME"; then
+            echo "⚠️  Remote branch '$BRANCH_NAME' already exists"
+            echo ""
+            echo "ℹ️  This usually means you previously ran this workflow with the same project name."
+            echo "   Since this is an automated workflow, we'll overwrite the remote branch."
+            echo ""
+            echo "🔄 Using force-push to update remote branch..."
+            
+            # Use force-with-lease for safety
+            if git push --force-with-lease origin "$BRANCH_NAME"; then
+              echo "✅ Successfully force-pushed branch to remote"
+              echo "   (Overwrote existing branch with new configuration)"
+            else
+              echo "❌ ERROR: Failed to force-push branch to remote"
+              echo ""
+              echo "This can happen if:"
+              echo "1. The remote branch was updated by another process during this workflow run"
+              echo "2. There are permission issues with force-push"
+              echo ""
+              echo "💡 Solutions:"
+              echo "1. Delete the remote branch manually: git push origin --delete $BRANCH_NAME"
+              echo "2. Re-run this workflow"
+              exit 1
+            fi
+          else
+            # New branch - normal push
+            echo "📤 Pushing new branch to remote..."
+            if git push origin "$BRANCH_NAME"; then
+              echo "✅ Successfully pushed branch to remote"
+            else
+              echo "❌ ERROR: Failed to push branch to remote"
+              echo ""
+              echo "This can happen if:"
+              echo "1. There are permission issues"
+              echo "2. The branch was created by another process during this workflow run"
+              echo ""
+              echo "💡 Solution:"
+              echo "Verify GitHub Actions has 'Read and write permissions' in repository settings:"
+              echo "Settings → Actions → General → Workflow permissions"
+              exit 1
+            fi
+          fi
+          
+          # Output branch name for next step
+          echo "branch_name=$BRANCH_NAME" >> $GITHUB_OUTPUT
+      
+      - name: Merge to Main Branch
+        run: |
+          echo "📝 Merging changes to main branch..."
+          
+          BRANCH_NAME="${{ steps.commit-and-push.outputs.branch_name }}"
+          DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
+          
+          # Switch to default branch and merge the feature branch
+          git checkout "$DEFAULT_BRANCH"
+          
+          echo "🔀 Merging $BRANCH_NAME into $DEFAULT_BRANCH..."
+          
+          # Merge with --no-ff to create a merge commit (preserves history)
+          git merge "$BRANCH_NAME" --no-ff -m "🔧 Initialize Copilot Instructions for ${{ github.event.inputs.project_name }}" \
+            -m "" \
+            -m "Customized .github/copilot-instructions.md for the project." \
+            -m "" \
+            -m "Configuration:" \
+            -m "- Project: ${{ github.event.inputs.project_name }}" \
+            -m "- Language: ${{ github.event.inputs.primary_language }}" \
+            -m "- Tech Stack: ${{ github.event.inputs.tech_stack }}" \
+            -m "- Database: ${{ github.event.inputs.database }}" \
+            -m "- Architecture: ${{ github.event.inputs.architecture }}" \
+            -m "" \
+            -m "What was done:" \
+            -m "- Replaced template placeholders" \
+            -m "- Set language-specific defaults" \
+            -m "- Created backup of original file" \
+            -m "" \
+            -m "Automated by: Initialize Copilot Instructions workflow" \
+            -m "Triggered by: @${{ github.actor }}"
+          
+          # Push merged changes to default branch
+          echo "📤 Pushing changes to $DEFAULT_BRANCH..."
+          git push origin "$DEFAULT_BRANCH"
+          
+          # Clean up the feature branch
+          echo "🧹 Cleaning up feature branch..."
+          git push origin --delete "$BRANCH_NAME" || echo "ℹ️  Branch already deleted or doesn't exist remotely"
+          
+          echo ""
+          echo "✅ Copilot instructions initialized!"
+          echo "   Changes have been merged to $DEFAULT_BRANCH"
+          echo ""
+          echo "📝 Note: Changes were applied directly (no pull request created)"
+          echo "   This workflow uses direct commit to avoid permission issues."
+          echo "   You can review the changes in the commit history."
+      
+      - name: Summary
+        run: |
+          echo "## 🎯 Copilot Instructions Initialized" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Successfully generated customized copilot-instructions.md" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Configuration" >> $GITHUB_STEP_SUMMARY
+          echo "- **Project**: ${{ github.event.inputs.project_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Language**: ${{ github.event.inputs.primary_language }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tech Stack**: ${{ github.event.inputs.tech_stack }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Database**: ${{ github.event.inputs.database }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Architecture**: ${{ github.event.inputs.architecture }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps" >> $GITHUB_STEP_SUMMARY
+          echo "1. Review the commit in your repository's commit history" >> $GITHUB_STEP_SUMMARY
+          echo "2. Customize remaining TODO sections in copilot-instructions.md" >> $GITHUB_STEP_SUMMARY
+          echo "3. Test with GitHub Copilot" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Deployment Method" >> $GITHUB_STEP_SUMMARY
+          echo "- 🚀 **Direct Commit**: Changes applied directly to **${{ github.event.repository.default_branch }}** branch" >> $GITHUB_STEP_SUMMARY
+          echo "- 📝 **No PR Created**: Workflow uses direct commit to avoid permission issues" >> $GITHUB_STEP_SUMMARY
+          echo "- 🔍 **Review**: Check commit history and .github/copilot-instructions.md" >> $GITHUB_STEP_SUMMARY

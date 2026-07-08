@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📚 View Pending Updates
+    url: https://github.com/YOUR_USERNAME/YOUR_PROJECT/blob/main/docs/specs/pending/INDEX.md
+    about: Check the current pending features and their status
+  - name: 📖 Project Documentation
+    url: https://github.com/YOUR_USERNAME/YOUR_PROJECT/tree/main/docs
+    about: Browse project documentation and guides
+  - name: 🤖 AI Assistant Guide
+    url: https://github.com/YOUR_USERNAME/YOUR_PROJECT/blob/main/.github/copilot-instructions.md
+    about: Project configuration and Copilot agent setup

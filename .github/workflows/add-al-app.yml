@@ -1,0 +1,1499 @@
+name: ➕ Add New AL App
+
+# Adds a new AL app to an existing Business Central AL repository
+# Each app gets its own ID range and app.json
+# Supports multi-app repository structure
+#
+# NEW: Can also initialize repository if placeholders are found
+# If repository contains template placeholders ({{PROJECT_NAME}}, etc.),
+# provide initialization inputs below to replace them automatically.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'App Name (e.g., WarehouseExtension, SalesEnhancement)'
+        required: true
+        type: string
+      app_description:
+        description: 'Brief app description'
+        required: false
+        type: string
+        default: 'Business Central extension'
+      publisher:
+        description: 'Publisher name (leave empty to use existing)'
+        required: false
+        type: string
+      id_range_from:
+        description: 'ID range start (e.g., 50100 or 50100..50199)'
+        required: true
+        type: string
+      id_range_to:
+        description: 'ID range end (e.g., 50199) - Optional if using BC range syntax'
+        required: false
+        type: string
+      bc_version:
+        description: 'Business Central version (determines platform/application/dependencies and app major version)'
+        required: true
+        type: choice
+        options:
+          - '27.0 (BC 2025 Wave 1)'
+          - '26.0 (BC 2024 Wave 2)'
+          - '25.0 (BC 2024 Wave 1)'
+          - '24.0 (BC 2023 Wave 2)'
+          - '23.0 (BC 2023 Wave 1)'
+        default: '27.0 (BC 2025 Wave 1)'
+      app_minor_version:
+        description: 'App minor version (app version will be BC_MAJOR.MINOR.0.0, e.g., 27.0.0.0 or 27.1.0.0)'
+        required: false
+        type: string
+        default: '0'
+      target:
+        description: 'Deployment target'
+        required: true
+        type: choice
+        options:
+          - Cloud
+          - OnPrem
+          - Extension
+        default: Cloud
+      folder_structure:
+        description: 'Folder structure type'
+        required: true
+        type: choice
+        options:
+          - 'By Object Type (Tables, Pages, Codeunits)'
+          - 'By Module (custom folders)'
+          - 'Flat (all in src/)'
+        default: 'By Module (custom folders)'
+      # === OPTIONAL: Repository Initialization Inputs ===
+      # If repository contains template placeholders, provide these to initialize it
+      project_name:
+        description: '🆕 [INIT] Project Name (provide if repository has placeholders)'
+        required: false
+        type: string
+      author:
+        description: '🆕 [INIT] Author name (provide if repository has placeholders)'
+        required: false
+        type: string
+      author_email:
+        description: '🆕 [INIT] Author email (optional for initialization)'
+        required: false
+        type: string
+        default: 'your.email@example.com'
+      skip_init_check:
+        description: '⚠️ Skip initialization check (ONLY for template repository testing - DO NOT use in production!)'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # Note: pull-requests: write removed - workflow uses direct commit instead of PR
+
+jobs:
+  add-al-app:
+    name: Add AL App
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        run: |
+          # Manual checkout to avoid third-party actions
+          git clone --depth=1 --branch="${GITHUB_REF_NAME}" "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" .
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+      
+      - name: Check if repository is initialized
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🔍 STEP 1: Checking Repository Initialization Status"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+          
+          # Check if skip flag is set (for template repository testing only)
+          if [ "${{ inputs.skip_init_check }}" = "true" ]; then
+            echo "⚠️  WARNING: Manual skip flag detected"
+            echo "   Skipping initialization check (template testing mode)"
+            echo "   This should ONLY be used for testing in the template repository!"
+            echo "   Production projects MUST be initialized first."
+            echo ""
+            echo "✅ Initialization check bypassed by user request"
+            exit 0
+          fi
+          
+          echo "📝 Scanning for template placeholders in key files..."
+          echo ""
+          
+          # Check if critical files still contain template placeholders
+          PLACEHOLDER_FOUND=false
+          
+          # Check SESSION_LOG.md for {{PROJECT_NAME}} placeholder
+          if [ -f "SESSION_LOG.md" ] && grep -q "{{PROJECT_NAME}}" SESSION_LOG.md 2>/dev/null; then
+            PLACEHOLDER_FOUND=true
+            echo "   ⚠️  Found {{PROJECT_NAME}} placeholder in SESSION_LOG.md"
+          else
+            echo "   ✅ SESSION_LOG.md is initialized (no placeholders)"
+          fi
+          
+          # Check .github/agents/README.md for {{PROJECT_NAME}} placeholder
+          if [ -f ".github/agents/README.md" ] && grep -q "{{PROJECT_NAME}}" .github/agents/README.md 2>/dev/null; then
+            PLACEHOLDER_FOUND=true
+            echo "   ⚠️  Found {{PROJECT_NAME}} placeholder in .github/agents/README.md"
+          else
+            echo "   ✅ .github/agents/README.md is initialized (no placeholders)"
+          fi
+          
+          # Check README.md for {{PROJECT_NAME}} placeholder
+          if [ -f "README.md" ] && grep -q "{{PROJECT_NAME}}" README.md 2>/dev/null; then
+            PLACEHOLDER_FOUND=true
+            echo "   ⚠️  Found {{PROJECT_NAME}} placeholder in README.md"
+          else
+            echo "   ✅ README.md is initialized (no placeholders)"
+          fi
+          
+          if [ "$PLACEHOLDER_FOUND" = "true" ]; then
+            echo ""
+            
+            # Check if we're in the template repository itself FIRST
+            # If so, automatically skip the check (template developers shouldn't need to remember the checkbox)
+            REPO_NAME="${{ github.repository }}"
+            echo "📝 Analyzing repository for template detection..."
+            echo "   Repository: $REPO_NAME"
+            echo ""
+            
+            # METHOD 1: Check GitHub API for is_template flag (most reliable)
+            echo "🔍 Method 1: Checking GitHub API for template repository flag..."
+            IS_TEMPLATE_REPO=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github.v3+json" \
+              "https://api.github.com/repos/$REPO_NAME" | grep -o '"is_template":[^,]*' | cut -d: -f2 | tr -d ' ')
+            
+            if [ "$IS_TEMPLATE_REPO" = "true" ]; then
+              echo "   ✅ GitHub API confirms: This IS a template repository"
+              echo ""
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo "ℹ️  TEMPLATE REPOSITORY DETECTED - AUTOMATICALLY SKIPPING INIT CHECK"
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo ""
+              echo "✅ Running in template repository: $REPO_NAME"
+              echo "✅ Placeholders detected (expected for template)"
+              echo "✅ Automatically skipping initialization check"
+              echo ""
+              echo "📊 Detection Method: GitHub API (is_template flag)"
+              echo ""
+              echo "👨‍💻 This is normal for template repository testing!"
+              echo "   Template developers can test workflows without initialization."
+              echo ""
+              echo "📖 See: HOW_TO_ADD_NEW_AL_APP.md → 'For Template Repository Developers Only'"
+              echo ""
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo ""
+              echo "⏭️  Continuing with workflow..."
+              exit 0
+            elif [ "$IS_TEMPLATE_REPO" = "false" ]; then
+              echo "   ℹ️  GitHub API confirms: This is NOT a template repository"
+              echo "      (is_template flag = false)"
+            else
+              echo "   ⚠️  GitHub API check inconclusive (status: $IS_TEMPLATE_REPO)"
+              echo "      Falling back to pattern matching..."
+            fi
+            echo ""
+            
+            # METHOD 2: Pattern matching (fallback if API check fails or is inconclusive)
+            echo "🔍 Method 2: Checking repository name patterns..."
+            
+            # Convert to lowercase for case-insensitive comparison
+            REPO_NAME_LOWER="${REPO_NAME,,}"
+            echo "   Repository (normalized): $REPO_NAME_LOWER"
+            echo ""
+            echo "   Checking specific template patterns:"
+            echo "   • Pattern 1: *new-project-template*"
+            echo "   • Pattern 2: *-template (ending with -template)"
+            echo "   • Pattern 3: *-template-* (containing -template-)"
+            echo "   • Pattern 4: */template (exact name 'template')"
+            echo ""
+            
+            # Check each pattern and show results
+            PATTERN1_MATCH=false
+            PATTERN2_MATCH=false
+            PATTERN3_MATCH=false
+            PATTERN4_MATCH=false
+            
+            if [[ "$REPO_NAME_LOWER" == *"new-project-template"* ]]; then
+              PATTERN1_MATCH=true
+              echo "   ✅ Pattern 1 matched: Contains 'new-project-template'"
+            else
+              echo "   ❌ Pattern 1 not matched"
+            fi
+            
+            if [[ "$REPO_NAME_LOWER" == *"-template" ]]; then
+              PATTERN2_MATCH=true
+              echo "   ✅ Pattern 2 matched: Ends with '-template'"
+            else
+              echo "   ❌ Pattern 2 not matched"
+            fi
+            
+            if [[ "$REPO_NAME_LOWER" == *"-template-"* ]]; then
+              PATTERN3_MATCH=true
+              echo "   ✅ Pattern 3 matched: Contains '-template-'"
+            else
+              echo "   ❌ Pattern 3 not matched"
+            fi
+            
+            if [[ "$REPO_NAME_LOWER" == */template ]]; then
+              PATTERN4_MATCH=true
+              echo "   ✅ Pattern 4 matched: Repository named exactly 'template'"
+            else
+              echo "   ❌ Pattern 4 not matched"
+            fi
+            
+            if [ "$PATTERN1_MATCH" = "true" ] || [ "$PATTERN2_MATCH" = "true" ] || [ "$PATTERN3_MATCH" = "true" ] || [ "$PATTERN4_MATCH" = "true" ]; then
+              echo ""
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo "ℹ️  TEMPLATE REPOSITORY DETECTED - AUTOMATICALLY SKIPPING INIT CHECK"
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo ""
+              echo "✅ Running in template repository: $REPO_NAME"
+              echo "✅ Placeholders detected (expected for template)"
+              echo "✅ Automatically skipping initialization check"
+              echo ""
+              echo "📊 Detection Method: Pattern Matching"
+              echo "   Matched patterns:"
+              if [ "$PATTERN1_MATCH" = "true" ]; then
+                echo "   • Pattern 1: Contains 'new-project-template'"
+              fi
+              if [ "$PATTERN2_MATCH" = "true" ]; then
+                echo "   • Pattern 2: Ends with '-template'"
+              fi
+              if [ "$PATTERN3_MATCH" = "true" ]; then
+                echo "   • Pattern 3: Contains '-template-'"
+              fi
+              if [ "$PATTERN4_MATCH" = "true" ]; then
+                echo "   • Pattern 4: Named exactly 'template'"
+              fi
+              echo ""
+              echo "👨‍💻 This is normal for template repository testing!"
+              echo "   Template developers can test workflows without initialization."
+              echo ""
+              echo "📖 See: HOW_TO_ADD_NEW_AL_APP.md → 'For Template Repository Developers Only'"
+              echo ""
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo ""
+              echo "⏭️  Continuing with workflow..."
+              exit 0
+            fi
+            
+            # If we reach here, no template patterns matched
+            echo ""
+            echo "🔍 Result: NOT a template repository (no patterns matched)"
+            echo "   This appears to be a production project created from the template."
+            
+            # Not a template repository - check if initialization inputs were provided
+            echo ""
+            
+            # NEW: Check if initialization inputs are provided
+            PROJECT_NAME="${{ inputs.project_name }}"
+            AUTHOR="${{ inputs.author }}"
+            
+            if [ -n "$PROJECT_NAME" ] && [ -n "$AUTHOR" ]; then
+              echo "✅ INITIALIZATION INPUTS PROVIDED!"
+              echo ""
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo "🔧 AUTO-INITIALIZATION MODE ENABLED"
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo ""
+              echo "✅ Placeholders detected: Will be replaced automatically"
+              echo "✅ Initialization inputs provided:"
+              echo "   - Project Name: $PROJECT_NAME"
+              echo "   - Author: $AUTHOR"
+              echo ""
+              echo "⏭️  Workflow will:"
+              echo "   1. Replace all template placeholders with your values"
+              echo "   2. Create the AL app"
+              echo ""
+              echo "This combines initialization + app creation in one step!"
+              echo ""
+              echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+              echo ""
+              # Set flag to trigger initialization step
+              echo "NEEDS_INIT=true" >> $GITHUB_ENV
+              echo "PLACEHOLDER_FOUND=true" >> $GITHUB_ENV
+              exit 0
+            fi
+            
+            # No initialization inputs - fail with helpful message
+            echo "❌ ERROR: Repository has NOT been initialized!"
+            echo ""
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "🚨 CRITICAL: Repository needs initialization!"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo ""
+            echo "📊 Diagnostic Information:"
+            echo "   Repository: $REPO_NAME"
+            echo "   Placeholders found: Yes ({{PROJECT_NAME}} detected)"
+            echo "   Repository created from template: Yes"
+            echo "   Initialization inputs: NOT provided"
+            echo ""
+            echo "⚠️  YOUR REPOSITORY WAS CREATED FROM THE TEMPLATE"
+            echo ""
+            echo "This is a NEW repository created from the template repository."
+            echo "Your repository still contains template placeholders like {{PROJECT_NAME}}."
+            echo "These MUST be replaced with your actual project information before adding apps."
+            echo ""
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "🎯 SOLUTION 1 (EASIEST): Initialize AND add app in ONE step"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo ""
+            echo "Re-run THIS workflow and fill in the [INIT] fields:"
+            echo ""
+            echo "   REQUIRED for initialization:"
+            echo "   📝 🆕 [INIT] Project Name: YourProjectName"
+            echo "      ↑↑↑ FILL THIS IN! ↑↑↑"
+            echo ""
+            echo "   📝 🆕 [INIT] Author name: Your Name"
+            echo "      ↑↑↑ FILL THIS IN! ↑↑↑"
+            echo ""
+            echo "   📝 🆕 [INIT] Author email: your.email@example.com (optional)"
+            echo ""
+            echo "✅ This will:"
+            echo "   1. Replace all {{PROJECT_NAME}} placeholders with your values"
+            echo "   2. Create your first AL app"
+            echo "   3. All done in ONE step!"
+            echo ""
+            echo "This is the RECOMMENDED approach for AL projects!"
+            echo ""
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo "🎯 SOLUTION 2 (ALTERNATIVE): Run separate initialization workflow"
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            echo ""
+            echo "1. Go to the 'Actions' tab in your repository"
+            echo "2. Find and click '🚀 Initialize Repository' workflow"
+            echo "3. Click 'Run workflow' button (top right)"
+            echo "4. Fill in your project details:"
+            echo "   - Project Name: YourProjectName"
+            echo "   - Author: Your name"
+            echo "   - Primary Language: BC AL"
+            echo "5. Click 'Run workflow' button at the bottom"
+            echo "6. Wait for the workflow to complete"
+            echo "7. Review and merge the Pull Request it creates"
+            echo "8. THEN come back and run this 'Add AL App' workflow"
+            echo ""
+            echo "📖 For detailed instructions, see:"
+            echo "   - HOW_TO_ADD_NEW_AL_APP.md (Section: 'How to Initialize')"
+            echo "   - QUICK_START.md"
+            echo ""
+            echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+            exit 1
+          fi
+          
+          echo ""
+          echo "✅ Repository is properly initialized!"
+          echo "   All critical files have been initialized (no placeholders found)"
+          echo ""
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+      
+      - name: Replace template placeholders (if needed)
+        if: env.NEEDS_INIT == 'true'
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🔧 Replacing Template Placeholders for AL Project"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+          
+          PROJECT_NAME="${{ inputs.project_name }}"
+          AUTHOR="${{ inputs.author }}"
+          AUTHOR_EMAIL="${{ inputs.author_email }}"
+          
+          echo "📝 Replacing placeholders with:"
+          echo "   Project Name: $PROJECT_NAME"
+          echo "   Author: $AUTHOR"
+          echo "   Author Email: $AUTHOR_EMAIL"
+          echo "   Language: BC AL"
+          echo ""
+          
+          # Step 1: Update template configuration file
+          echo "📝 Updating template configuration..."
+          python .github/scripts/update_template_config.py \
+            --project-name "$PROJECT_NAME" \
+            --author "$AUTHOR" \
+            --author-email "$AUTHOR_EMAIL" \
+            --language "BC AL" \
+            --tech-stack "AL Language, Business Central, VS Code" \
+            --database "Business Central Database" \
+            --architecture "AL Extension Architecture" \
+            --gui-framework "Business Central Web Client" \
+            --test-framework "AL Test Framework" \
+            --mark-initialized
+          
+          echo "✅ Template configuration updated"
+          echo ""
+          
+          # Step 2: Replace placeholders in documentation and other files
+          # (excluding .github to avoid workflow modification)
+          
+          # Replace PROJECT_NAME placeholder (exclude .github to avoid workflow modification)
+          echo "🔄 Replacing {{PROJECT_NAME}}..."
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{PROJECT_NAME}}/$PROJECT_NAME/g" {} + 2>/dev/null || true
+          
+          # Replace AUTHOR placeholder
+          echo "🔄 Replacing {{AUTHOR}}..."
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{AUTHOR}}/$AUTHOR/g" {} + 2>/dev/null || true
+          
+          # Replace AUTHOR_EMAIL placeholder
+          echo "🔄 Replacing {{AUTHOR_EMAIL}}..."
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{AUTHOR_EMAIL}}/$AUTHOR_EMAIL/g" {} + 2>/dev/null || true
+          
+          # Replace LANGUAGE/PROGRAMMING_LANGUAGE placeholders
+          echo "🔄 Replacing {{LANGUAGE}} and {{PROGRAMMING_LANGUAGE}}..."
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{PROGRAMMING_LANGUAGE}}/BC AL/g" {} + 2>/dev/null || true
+          
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{LANGUAGE}}/BC AL/g" {} + 2>/dev/null || true
+          
+          # Replace AL-specific placeholders with appropriate values
+          echo "🔄 Replacing AL-specific placeholders..."
+          
+          # Tech stack for AL
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{TECH_STACK}}/AL Language, Business Central, VS Code/g" {} + 2>/dev/null || true
+          
+          # Database for AL (always BC database)
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{DATABASE}}/Business Central Database/g" {} + 2>/dev/null || true
+          
+          # Architecture pattern
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{ARCHITECTURE_PATTERN}}/AL Extension Architecture/g" {} + 2>/dev/null || true
+          
+          # GUI Framework (BC uses web client)
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{GUI_FRAMEWORK}}/Business Central Web Client/g" {} + 2>/dev/null || true
+          
+          # Test Framework
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{TEST_FRAMEWORK}}/AL Test Framework/g" {} + 2>/dev/null || true
+          
+          # Framework (AL Language)
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{FRAMEWORK}}/AL Language/g" {} + 2>/dev/null || true
+          
+          # Data Access (AL Tables)
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{DATA_ACCESS}}/AL Language Tables/g" {} + 2>/dev/null || true
+          
+          # ORM Framework (AL has built-in data access)
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{ORM_FRAMEWORK}}/AL Built-in Data Access/g" {} + 2>/dev/null || true
+          
+          # Build Tool
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{BUILD_TOOL}}/AL Compiler/g" {} + 2>/dev/null || true
+          
+          # Coding Standards
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{CODING_STANDARDS}}/Microsoft AL Coding Guidelines/g" {} + 2>/dev/null || true
+          
+          # Generic placeholders
+          echo "🔄 Replacing generic placeholders..."
+          
+          # Date placeholders
+          CURRENT_YEAR=$(date +%Y)
+          CURRENT_DATE=$(date +"%B %d, %Y")
+          
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{YEAR}}/$CURRENT_YEAR/g" {} + 2>/dev/null || true
+          
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{DATE}}/$CURRENT_DATE/g" {} + 2>/dev/null || true
+          
+          # Replace {{YOUR_PROJECT}} (alternate form)
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{YOUR_PROJECT}}/$PROJECT_NAME/g" {} + 2>/dev/null || true
+          
+          # Replace {{project}} (lowercase with dashes)
+          PROJECT_NAME_LOWER=$(echo "$PROJECT_NAME" | tr '[:upper:]' '[:lower:]' | tr ' ' '-')
+          find . -type f \( -name "*.md" -o -name "*.yml" -o -name "*.json" \) \
+            ! -path "./.git/*" \
+            ! -path "./.github/workflows/*" \
+            ! -path "./.backup/*" \
+            -exec sed -i "s/{{project}}/$PROJECT_NAME_LOWER/g" {} + 2>/dev/null || true
+          
+          echo ""
+          echo "✅ Placeholder replacement complete!"
+          echo ""
+          echo "📊 Summary:"
+          echo "   - Replaced {{PROJECT_NAME}} with: $PROJECT_NAME"
+          echo "   - Replaced {{AUTHOR}} with: $AUTHOR"
+          echo "   - Replaced {{LANGUAGE}} with: BC AL"
+          echo "   - Replaced AL-specific placeholders"
+          echo "   - Replaced date/time placeholders"
+          echo ""
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+      
+      - name: Validate inputs
+        run: |
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "🔍 STEP 2: Validating Workflow Inputs"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo ""
+          
+          APP_NAME="${{ inputs.app_name }}"
+          ID_FROM_RAW="${{ inputs.id_range_from }}"
+          ID_TO_RAW="${{ inputs.id_range_to }}"
+          
+          echo "📋 Input values received:"
+          echo "   App Name: '$APP_NAME'"
+          echo "   ID Range From: '$ID_FROM_RAW'"
+          echo "   ID Range To: '$ID_TO_RAW'"
+          echo ""
+          
+          # SMART PARSING: Handle BC/AL range syntax like Business Central filtering
+          # In BC filtering, you can enter: 100..200 (meaning from 100 to 200)
+          # We'll accept this syntax and parse it automatically!
+          
+          # Parse ID_FROM - check if it contains BC range syntax
+          if [[ "$ID_FROM_RAW" =~ ^([0-9]+)\.\.([0-9]+)$ ]]; then
+            # BC range syntax detected in FROM field (e.g., "100..200")
+            PARSED_FROM="${BASH_REMATCH[1]}"
+            PARSED_TO="${BASH_REMATCH[2]}"
+            
+            echo "✨ BC Range Syntax Detected in 'ID Range From' field!"
+            echo "   You entered: $ID_FROM_RAW"
+            echo "   Parsed as: From=$PARSED_FROM, To=$PARSED_TO"
+            echo ""
+            echo "💡 Smart Tip: You can enter the full range in the first field"
+            echo "   using BC syntax (e.g., 50100..50199), and we'll parse it!"
+            echo ""
+            
+            # Use parsed values
+            ID_FROM="$PARSED_FROM"
+            ID_TO="$PARSED_TO"
+            
+            # If TO field also has a value and it's different, warn about conflict
+            if [ -n "$ID_TO_RAW" ] && [ "$ID_TO_RAW" != "$PARSED_TO" ]; then
+              echo "⚠️  Warning: You entered range in FROM field ($ID_FROM_RAW)"
+              echo "   and also entered TO field ($ID_TO_RAW)"
+              echo "   Using the range from FROM field: $PARSED_FROM..$PARSED_TO"
+              echo ""
+            fi
+          else
+            # No BC range syntax, use as-is
+            ID_FROM="$ID_FROM_RAW"
+            ID_TO="$ID_TO_RAW"
+          fi
+          
+          # Validate ID_FROM is an integer (no decimals, no letters)
+          if ! [[ "$ID_FROM" =~ ^[0-9]+$ ]]; then
+            echo "❌ Error: ID range start is not a valid integer: $ID_FROM"
+            echo ""
+            echo "Valid formats:"
+            echo "   ✅ Single integer: 50100"
+            echo "   ✅ BC range syntax: 50100..50199 (we'll parse it!)"
+            echo ""
+            echo "Invalid formats:"
+            echo "   ❌ Decimal: 50100.50199"
+            echo "   ❌ Letters: 50100abc"
+            echo "   ❌ With commas: 50,100"
+            exit 1
+          fi
+          
+          # Validate ID_TO is an integer
+          if ! [[ "$ID_TO" =~ ^[0-9]+$ ]]; then
+            echo "❌ Error: ID range end is not a valid integer: $ID_TO"
+            echo ""
+            echo "Valid formats:"
+            echo "   ✅ Single integer: 50199"
+            echo "   ✅ Use BC range syntax in FROM field: 50100..50199"
+            echo ""
+            echo "Invalid formats:"
+            echo "   ❌ Decimal: 50199.0"
+            echo "   ❌ Letters: 50199abc"
+            exit 1
+          fi
+          
+          # Now safe to use as integers
+          ID_FROM_INT=$((ID_FROM))
+          ID_TO_INT=$((ID_TO))
+          
+          # Validate app name
+          if [[ "$APP_NAME" =~ [[:space:]] ]]; then
+            echo "⚠️  Warning: App name contains spaces. Consider using PascalCase."
+            echo "   Spaces in app names can cause issues in URLs and file paths."
+          fi
+          
+          # Validate ID range bounds
+          if [ $ID_FROM_INT -lt 50100 ] || [ $ID_FROM_INT -gt 99999 ]; then
+            echo "❌ Error: ID range start must be between 50100 and 99999"
+            echo "   Got: $ID_FROM_INT"
+            exit 1
+          fi
+          
+          if [ $ID_TO_INT -lt $ID_FROM_INT ]; then
+            echo "❌ Error: ID range end must be greater than start"
+            echo "   From: $ID_FROM_INT, To: $ID_TO_INT"
+            exit 1
+          fi
+          
+          RANGE_SIZE=$((ID_TO_INT - ID_FROM_INT + 1))
+          if [ $RANGE_SIZE -lt 50 ]; then
+            echo "⚠️  Warning: ID range is small ($RANGE_SIZE IDs). Recommended: 100+ IDs per app"
+          fi
+          
+          echo "✅ Inputs validated"
+          echo "   App Name: $APP_NAME"
+          echo "   ID Range: $ID_FROM_INT - $ID_TO_INT ($RANGE_SIZE IDs)"
+          
+          # Export validated values for next steps
+          echo "ID_FROM_VALIDATED=$ID_FROM_INT" >> $GITHUB_ENV
+          echo "ID_TO_VALIDATED=$ID_TO_INT" >> $GITHUB_ENV
+      
+      - name: Check for ID range conflicts
+        run: |
+          # Use validated values from previous step
+          ID_FROM=${{ env.ID_FROM_VALIDATED }}
+          ID_TO=${{ env.ID_TO_VALIDATED }}
+          
+          echo "🔍 Checking for ID range conflicts..."
+          echo "   Requested range: $ID_FROM - $ID_TO"
+          
+          # Find all app.json files at root level (AL apps are direct subdirectories)
+          echo "🔍 Scanning for existing AL apps..."
+          CONFLICT=false
+          APP_FOUND=false
+          
+          for app_json in */app.json; do
+            # Check if glob found any files
+            # Note: When no files match, bash doesn't expand the glob, so app_json will be the literal string "*/app.json"
+            # This check detects that case on the first (and only) iteration
+            if [ "$app_json" = "*/app.json" ]; then
+              echo "ℹ️  No existing AL apps found (no app.json files)"
+              break
+            fi
+            
+            if [ -f "$app_json" ]; then
+              APP_FOUND=true
+              echo "   📦 Checking: $app_json"
+              
+              # Log raw JSON for debugging
+              echo "   📄 First 10 lines of $app_json:"
+              head -10 "$app_json"
+              
+              # Extract ID ranges from existing apps with detailed error handling
+              EXISTING_FROM=$(jq -r '.idRanges[0].from // "null"' "$app_json" 2>&1)
+              JQ_EXIT=$?
+              if [ $JQ_EXIT -ne 0 ]; then
+                echo "   ⚠️  Warning: Failed to parse $app_json with jq (exit code: $JQ_EXIT)"
+                echo "   Error output: $EXISTING_FROM"
+                continue
+              fi
+              
+              EXISTING_TO=$(jq -r '.idRanges[0].to // "null"' "$app_json" 2>&1)
+              JQ_EXIT=$?
+              if [ $JQ_EXIT -ne 0 ]; then
+                echo "   ⚠️  Warning: Failed to parse $app_json with jq (exit code: $JQ_EXIT)"
+                echo "   Error output: $EXISTING_TO"
+                continue
+              fi
+              
+              echo "   ✅ Parsed ID range: $EXISTING_FROM - $EXISTING_TO"
+              
+              if [ "$EXISTING_FROM" != "null" ] && [ "$EXISTING_TO" != "null" ] && [ -n "$EXISTING_FROM" ] && [ -n "$EXISTING_TO" ]; then
+                # Validate that parsed values are numeric before comparison
+                if [[ "$EXISTING_FROM" =~ ^[0-9]+$ ]] && [[ "$EXISTING_TO" =~ ^[0-9]+$ ]]; then
+                  # Check for overlap
+                  if [ $ID_FROM -le $EXISTING_TO ] && [ $ID_TO -ge $EXISTING_FROM ]; then
+                    echo "   ❌ CONFLICT DETECTED!"
+                    echo "      Existing app: $app_json"
+                    echo "      Existing range: $EXISTING_FROM - $EXISTING_TO"
+                    echo "      Requested range: $ID_FROM - $ID_TO"
+                    CONFLICT=true
+                  else
+                    echo "   ✅ No conflict with this app"
+                  fi
+                else
+                  echo "   ⚠️  Skipping conflict check - ID range values are not numeric in $app_json"
+                fi
+              else
+                echo "   ⚠️  Skipping conflict check - invalid ID range in $app_json"
+              fi
+            fi
+          done
+          
+          if [ "$APP_FOUND" = "false" ]; then
+            echo "✅ No existing apps to check for conflicts"
+          fi
+          
+          if [ "$CONFLICT" = "true" ]; then
+            echo ""
+            echo "❌ ID range conflict detected!"
+            echo ""
+            echo "💡 Suggestion: Use a different ID range. Common ranges:"
+            echo "   - 50100-50199 (first app)"
+            echo "   - 50200-50299 (second app)"
+            echo "   - 50300-50399 (third app)"
+            echo "   - etc."
+            exit 1
+          fi
+          
+          echo ""
+          echo "✅ No ID range conflicts detected"
+      
+      - name: Set up app structure
+        run: |
+          APP_NAME="${{ inputs.app_name }}"
+          STRUCTURE="${{ inputs.folder_structure }}"
+          
+          # AL apps are direct subdirectories at root level
+          # Each app folder contains app.json
+          APP_DIR="$APP_NAME"
+          
+          if [ -d "$APP_DIR" ]; then
+            echo "❌ Error: App directory already exists: $APP_DIR"
+            exit 1
+          fi
+          
+          echo "📁 Creating app structure: $APP_DIR"
+          echo "📂 Structure type: $STRUCTURE"
+          
+          mkdir -p "$APP_DIR"
+          mkdir -p "$APP_DIR/.vscode"
+          
+          # Create folder structure based on choice
+          case "$STRUCTURE" in
+            "By Object Type (Tables, Pages, Codeunits)")
+              echo "   Creating traditional object-type folders..."
+              mkdir -p "$APP_DIR/src/Tables"
+              mkdir -p "$APP_DIR/src/TableExtensions"
+              mkdir -p "$APP_DIR/src/Pages"
+              mkdir -p "$APP_DIR/src/PageExtensions"
+              mkdir -p "$APP_DIR/src/Codeunits"
+              mkdir -p "$APP_DIR/src/Reports"
+              mkdir -p "$APP_DIR/src/Queries"
+              mkdir -p "$APP_DIR/src/XMLPorts"
+              mkdir -p "$APP_DIR/src/Enums"
+              mkdir -p "$APP_DIR/src/Interfaces"
+              mkdir -p "$APP_DIR/src/PermissionSets"
+              ;;
+            "By Module (custom folders)")
+              echo "   Creating module-based structure (add your modules as needed)..."
+              mkdir -p "$APP_DIR/src"
+              # Create example module folders with .gitkeep
+              mkdir -p "$APP_DIR/src/.examples"
+              cat > "$APP_DIR/src/.examples/README.md" << 'EXEOF'
+          # Module-Based Folder Structure
+          
+          Organize your AL code by business module/functionality instead of object type.
+          
+          ## Example Modules:
+          
+          - **Posting/** - All posting-related code
+          - **Documents/** - Document management
+          - **Setup/** - Configuration and setup
+          - **Integration/** - External system integrations
+          - **Reports/** - Reporting functionality
+          
+          ## File Naming Convention:
+          
+          Use descriptive names with object type suffix:
+          - `PostingEngine.Codeunit.al`
+          - `PostingEntry.Table.al`
+          - `PostingCard.Page.al`
+          - `IPostingHandler.Interface.al`
+          
+          ## Benefits:
+          
+          - Related code stays together
+          - Easier to navigate large projects
+          - Better encapsulation
+          - Clearer dependencies
+          
+          Delete this .examples folder when you start developing.
+          EXEOF
+              ;;
+            "Flat (all in src/)")
+              echo "   Creating flat structure (all files in src/)..."
+              mkdir -p "$APP_DIR/src"
+              cat > "$APP_DIR/src/README.md" << 'FLATEOF'
+          # Flat Folder Structure
+          
+          All AL files in one folder. Good for small apps.
+          
+          Recommended for apps with:
+          - Less than 20 objects
+          - Single purpose/module
+          - Quick prototypes
+          
+          For larger apps, consider organizing by module or object type.
+          FLATEOF
+              ;;
+          esac
+          
+          echo "✅ App structure created"
+      
+      - name: Generate app GUID
+        id: generate-guid
+        run: |
+          # Generate a new GUID for the app
+          GUID=$(uuidgen | tr '[:upper:]' '[:lower:]')
+          echo "guid=$GUID" >> $GITHUB_OUTPUT
+          echo "✅ Generated GUID: $GUID"
+      
+      - name: Determine publisher
+        id: set-publisher
+        run: |
+          PUBLISHER="${{ inputs.publisher }}"
+          
+          # If no publisher provided, try to find from existing app
+          if [ -z "$PUBLISHER" ]; then
+            for app_json in */app.json; do
+              if [ -f "$app_json" ]; then
+                PUBLISHER=$(jq -r '.publisher' "$app_json" 2>/dev/null || echo "")
+                if [ -n "$PUBLISHER" ] && [ "$PUBLISHER" != "null" ]; then
+                  echo "📝 Using publisher from existing app: $PUBLISHER"
+                  break
+                fi
+              fi
+            done
+          fi
+          
+          # Fallback to default
+          if [ -z "$PUBLISHER" ]; then
+            PUBLISHER="Your Company Name"
+            echo "📝 Using default publisher: $PUBLISHER"
+          fi
+          
+          echo "publisher=$PUBLISHER" >> $GITHUB_OUTPUT
+      
+      - name: Parse BC version
+        id: parse-bc-version
+        run: |
+          BC_VERSION_INPUT="${{ inputs.bc_version }}"
+          APP_MINOR="${{ inputs.app_minor_version }}"
+          
+          echo "📝 Parsing BC version: $BC_VERSION_INPUT"
+          
+          # Extract version number (e.g., "27.0 (BC 2025 Wave 1)" -> "27.0")
+          BC_VERSION=$(echo "$BC_VERSION_INPUT" | grep -oP '^\d+\.\d+')
+          
+          # Extract major version (e.g., "27.0" -> "27")
+          BC_MAJOR=$(echo "$BC_VERSION" | cut -d'.' -f1)
+          
+          # Create full BC version string (e.g., "27.0" -> "27.0.0.0")
+          BC_VERSION_FULL="${BC_VERSION}.0.0"
+          
+          # Create app version starting with BC major version
+          # Format: BC_MAJOR.APP_MINOR.0.0
+          # Examples: 27.0.0.0, 27.1.0.0, 27.2.0.0
+          APP_VERSION="${BC_MAJOR}.${APP_MINOR}.0.0"
+          
+          echo "✅ Parsed versions:"
+          echo "   BC Version: $BC_VERSION_FULL"
+          echo "   BC Major: $BC_MAJOR"
+          echo "   App Version: $APP_VERSION (matches BC major version)"
+          echo "   Label: $BC_VERSION_INPUT"
+          
+          # Export for use in later steps
+          echo "bc_version=$BC_VERSION" >> $GITHUB_OUTPUT
+          echo "bc_version_full=$BC_VERSION_FULL" >> $GITHUB_OUTPUT
+          echo "bc_major=$BC_MAJOR" >> $GITHUB_OUTPUT
+          echo "app_version=$APP_VERSION" >> $GITHUB_OUTPUT
+      
+      - name: Create app.json
+        run: |
+          APP_NAME="${{ inputs.app_name }}"
+          APP_DIR="$APP_NAME"
+          APP_GUID="${{ steps.generate-guid.outputs.guid }}"
+          APP_PUBLISHER="${{ steps.set-publisher.outputs.publisher }}"
+          APP_VERSION="${{ steps.parse-bc-version.outputs.app_version }}"
+          APP_DESCRIPTION="${{ inputs.app_description }}"
+          APP_TARGET="${{ inputs.target }}"
+          BC_VERSION="${{ steps.parse-bc-version.outputs.bc_version_full }}"
+          BC_MAJOR="${{ steps.parse-bc-version.outputs.bc_major }}"
+          
+          # Use validated values from validation step
+          ID_FROM=${{ env.ID_FROM_VALIDATED }}
+          ID_TO=${{ env.ID_TO_VALIDATED }}
+          
+          # URL-encode app name for help URL (handles spaces and special characters)
+          # Replace spaces with %20, other special chars handled by proper URL encoding
+          APP_NAME_ENCODED=$(echo "$APP_NAME" | sed 's/ /%20/g')
+          
+          echo "📝 Creating app.json with:"
+          echo "   Name: $APP_NAME"
+          echo "   GUID: $APP_GUID"
+          echo "   Publisher: $APP_PUBLISHER"
+          echo "   App Version: $APP_VERSION (matches BC $BC_MAJOR)"
+          echo "   BC Platform/Application: $BC_VERSION"
+          echo "   ID Range: $ID_FROM - $ID_TO (integers only)"
+          echo "   Help URL: https://yourcompany.com/help/$APP_NAME_ENCODED"
+          
+          # Use printf with jq to ensure proper JSON formatting
+          # This is more robust than heredoc with shell expansion
+          jq -n \
+            --arg id "$APP_GUID" \
+            --arg name "$APP_NAME" \
+            --arg publisher "$APP_PUBLISHER" \
+            --arg version "$APP_VERSION" \
+            --arg brief "$APP_DESCRIPTION" \
+            --arg description "$APP_DESCRIPTION" \
+            --arg helpUrl "https://yourcompany.com/help/$APP_NAME_ENCODED" \
+            --arg target "$APP_TARGET" \
+            --arg bcVersion "$BC_VERSION" \
+            --argjson idFrom "$ID_FROM" \
+            --argjson idTo "$ID_TO" \
+            '{
+              "id": $id,
+              "name": $name,
+              "publisher": $publisher,
+              "version": $version,
+              "brief": $brief,
+              "description": $description,
+              "privacyStatement": "https://yourcompany.com/privacy",
+              "EULA": "https://yourcompany.com/eula",
+              "help": $helpUrl,
+              "url": "https://yourcompany.com",
+              "logo": "./logo.png",
+              "dependencies": [
+                {
+                  "id": "63ca2fa4-4f03-4f2b-a480-172fef340d3f",
+                  "name": "System Application",
+                  "publisher": "Microsoft",
+                  "version": $bcVersion
+                },
+                {
+                  "id": "437dbf0e-84ff-417a-965d-ed2bb9650972",
+                  "name": "Base Application",
+                  "publisher": "Microsoft",
+                  "version": $bcVersion
+                }
+              ],
+              "screenshots": [],
+              "platform": $bcVersion,
+              "application": $bcVersion,
+              "idRanges": [
+                {
+                  "from": $idFrom,
+                  "to": $idTo
+                }
+              ],
+              "features": [
+                "NoImplicitWith"
+              ],
+              "resourceExposurePolicy": {
+                "allowDebugging": true,
+                "allowDownloadingSource": false,
+                "includeSourceInSymbolFile": false
+              },
+              "runtime": "12.0",
+              "target": $target
+            }' > "$APP_DIR/app.json"
+          
+          echo "✅ Created app.json using jq (guarantees valid JSON)"
+          
+          # Verify the JSON is valid by parsing it
+          echo "🔍 Verifying app.json is valid JSON..."
+          if jq empty "$APP_DIR/app.json" 2>/dev/null; then
+            echo "   ✅ app.json is valid JSON"
+            echo ""
+            echo "📄 Generated app.json content:"
+            jq '.' "$APP_DIR/app.json"
+          else
+            echo "   ❌ ERROR: app.json is NOT valid JSON!"
+            echo "   📄 Content of app.json:"
+            cat "$APP_DIR/app.json"
+            echo ""
+            echo "   This should never happen when using jq to generate JSON."
+            echo "   Please report this as a bug."
+            exit 1
+          fi
+      
+      - name: Create launch.json
+        run: |
+          APP_NAME="${{ inputs.app_name }}"
+          APP_DIR="$APP_NAME"
+          
+          cat > "$APP_DIR/.vscode/launch.json" << 'EOF'
+          {
+            "version": "0.2.0",
+            "configurations": [
+              {
+                "name": "Publish: Your BC Server",
+                "type": "al",
+                "request": "launch",
+                "server": "http://localhost",
+                "serverInstance": "BC270",
+                "port": 7049,
+                "authentication": "Windows",
+                "startupObjectType": "Page",
+                "startupObjectId": 0,
+                "schemaUpdateMode": "Synchronize",
+                "breakOnError": true,
+                "launchBrowser": true
+              }
+            ]
+          }
+          EOF
+          
+          echo "✅ Created launch.json"
+      
+      - name: Create README for app
+        run: |
+          APP_NAME="${{ inputs.app_name }}"
+          APP_DIR="$APP_NAME"
+          STRUCTURE="${{ inputs.folder_structure }}"
+          
+          # Determine structure description
+          case "$STRUCTURE" in
+            "By Object Type (Tables, Pages, Codeunits)")
+              STRUCTURE_DESC="Traditional object-type folders (Tables/, Pages/, Codeunits/, etc.)"
+              STRUCTURE_EXAMPLE='
+          ```
+          src/
+          ├── Tables/              # Table objects
+          ├── TableExtensions/     # Table extensions
+          ├── Pages/               # Page objects
+          ├── PageExtensions/      # Page extensions
+          ├── Codeunits/           # Codeunit objects
+          ├── Reports/             # Report objects
+          ├── Enums/               # Enum objects
+          └── Interfaces/          # Interface objects
+          ```'
+              ;;
+            "By Module (custom folders)")
+              STRUCTURE_DESC="Module-based folders (organize by functionality)"
+              STRUCTURE_EXAMPLE='
+          ```
+          src/
+          ├── Posting/             # Posting functionality
+          │   ├── PostingEngine.Codeunit.al
+          │   ├── PostingEntry.Table.al
+          │   └── PostingCard.Page.al
+          ├── Documents/           # Document management
+          │   ├── DocumentMgt.Codeunit.al
+          │   ├── Document.Table.al
+          │   └── DocumentList.Page.al
+          └── Setup/               # Configuration
+              ├── Setup.Table.al
+              └── SetupCard.Page.al
+          ```
+          
+          **Note**: Create module folders as needed for your business logic.'
+              ;;
+            "Flat (all in src/)")
+              STRUCTURE_DESC="Flat structure (all files in src/ folder)"
+              STRUCTURE_EXAMPLE='
+          ```
+          src/
+          ├── CustomerMgt.Codeunit.al
+          ├── Customer.Table.al
+          ├── CustomerCard.Page.al
+          └── ... (all AL files here)
+          ```'
+              ;;
+          esac
+          
+          cat > "$APP_DIR/README.md" << EOF
+          # ${{ inputs.app_name }}
+          
+          ${{ inputs.app_description }}
+          
+          ## Overview
+          
+          - **App Version**: ${{ steps.parse-bc-version.outputs.app_version }}
+          - **Publisher**: ${{ steps.set-publisher.outputs.publisher }}
+          - **Target**: ${{ inputs.target }}
+          - **BC Version**: ${{ steps.parse-bc-version.outputs.bc_version }}
+          - **Folder Structure**: $STRUCTURE_DESC
+          
+          ## ID Range
+          
+          This app uses object IDs: **${{ env.ID_FROM_VALIDATED }} - ${{ env.ID_TO_VALIDATED }}**
+          
+          ⚠️ **Important**: All objects in this app must use IDs within this range.
+          
+          ## Structure
+          
+          $STRUCTURE_EXAMPLE
+          
+          ## Development
+          
+          1. Open this app folder in VS Code
+          2. Install AL Language extension
+          3. Press F5 to publish to BC
+          4. Follow BC extension development best practices
+          
+          ## Naming Conventions
+          
+          **For Module-Based Structure:**
+          - Use descriptive filenames with object type suffix
+          - Example: \`PostingEngine.Codeunit.al\`, \`Customer.Table.al\`
+          - Group related functionality in same folder
+          
+          **For Object-Type Structure:**
+          - Files go in corresponding type folders
+          - Use clear, descriptive names
+          
+          ## Dependencies
+          
+          - System Application (BC ${{ steps.parse-bc-version.outputs.bc_version }})
+          - Base Application (BC ${{ steps.parse-bc-version.outputs.bc_version }})
+          
+          ## Best Practices
+          
+          - ✅ Use interfaces for extensibility (modern approach)
+          - ✅ Follow Microsoft AL Coding Guidelines
+          - ✅ Set DataClassification on all fields
+          - ✅ Use Labels for user-facing text
+          - ✅ Add XML documentation comments
+          - ✅ Keep object IDs within allocated range
+          - ✅ Use enum for fixed value sets
+          - ✅ Implement proper error handling
+          
+          ## Module Organization Tips
+          
+          If using module-based structure:
+          - Keep related objects together in same module folder
+          - Use interfaces to define module boundaries
+          - Consider: Posting, Documents, Setup, Integration, Reports
+          - Each module should have clear responsibility
+          
+          EOF
+          
+          echo "✅ Created README.md"
+      
+      - name: Update root README if exists
+        run: |
+          APP_NAME="${{ inputs.app_name }}"
+          # Use validated values from validation step
+          ID_FROM=${{ env.ID_FROM_VALIDATED }}
+          ID_TO=${{ env.ID_TO_VALIDATED }}
+          
+          echo "🔍 Checking for root README.md..."
+          
+          if [ -f "README.md" ]; then
+            echo "✅ README.md exists, updating with app list"
+            
+            # Check if "Apps in this Repository" section already exists
+            if grep -q "## Apps in this Repository" README.md; then
+              echo "⚠️  'Apps in this Repository' section already exists in README.md"
+              echo "   Removing old section to regenerate..."
+              # Create temporary file without the apps section
+              # Delete from "## Apps in this Repository" until the next markdown header (or EOF if no next header)
+              sed '/## Apps in this Repository/,/^## \|^---$/d' README.md > README.md.tmp
+              mv README.md.tmp README.md
+            fi
+            
+            echo "" >> README.md
+            echo "## Apps in this Repository" >> README.md
+            echo "" >> README.md
+            echo "| App Name | Description | ID Range | Version |" >> README.md
+            echo "|----------|-------------|----------|---------|" >> README.md
+            
+            echo "🔍 Scanning for AL apps (directories with app.json)..."
+            
+            # AL apps are at root level - each folder with app.json is an app
+            APP_COUNT=0
+            
+            # Pre-check for app.json files to provide clearer logging when none are found
+            if ! ls */app.json >/dev/null 2>&1; then
+              echo "   ℹ️  No app.json files found at repository root. README table will list 0 apps."
+            fi
+            
+            for app_json in */app.json; do
+              if [ -f "$app_json" ]; then
+                echo "   📦 Found app.json: $app_json"
+                APP_COUNT=$((APP_COUNT + 1))
+                
+                # First, validate that it's valid JSON
+                echo "   🔍 Validating JSON syntax of $app_json..."
+                if ! jq empty "$app_json" 2>/dev/null; then
+                  echo "   ❌ ERROR: $app_json is NOT valid JSON!"
+                  echo "   📄 Full content of $app_json:"
+                  cat "$app_json"
+                  echo ""
+                  echo "   ⚠️  Skipping this app due to invalid JSON"
+                  continue
+                fi
+                echo "   ✅ JSON is valid"
+                
+                # Log raw JSON content for debugging (first 30 lines to see more)
+                echo "   📄 First 30 lines of $app_json:"
+                head -30 "$app_json"
+                
+                # Extract fields with error handling
+                echo "   🔍 Extracting fields from $app_json..."
+                
+                NAME=$(jq -r '.name // "Unknown"' "$app_json" 2>&1)
+                JQ_EXIT=$?
+                if [ $JQ_EXIT -ne 0 ]; then
+                  echo "   ❌ ERROR parsing .name from $app_json (exit code: $JQ_EXIT): $NAME"
+                  NAME="Parse Error"
+                else
+                  echo "   ✅ Name: $NAME"
+                fi
+                
+                DESC=$(jq -r '.brief // "No description"' "$app_json" 2>&1)
+                JQ_EXIT=$?
+                if [ $JQ_EXIT -ne 0 ]; then
+                  echo "   ❌ ERROR parsing .brief from $app_json (exit code: $JQ_EXIT): $DESC"
+                  DESC="Parse Error"
+                else
+                  echo "   ✅ Description: $DESC"
+                fi
+                
+                VER=$(jq -r '.version // "Unknown"' "$app_json" 2>&1)
+                JQ_EXIT=$?
+                if [ $JQ_EXIT -ne 0 ]; then
+                  echo "   ❌ ERROR parsing .version from $app_json (exit code: $JQ_EXIT): $VER"
+                  VER="Parse Error"
+                else
+                  echo "   ✅ Version: $VER"
+                fi
+                
+                FROM=$(jq -r '.idRanges[0].from // "N/A"' "$app_json" 2>&1)
+                JQ_EXIT=$?
+                if [ $JQ_EXIT -ne 0 ]; then
+                  echo "   ❌ ERROR parsing .idRanges[0].from from $app_json (exit code: $JQ_EXIT): $FROM"
+                  FROM="N/A"
+                else
+                  echo "   ✅ ID Range From: $FROM"
+                fi
+                
+                TO=$(jq -r '.idRanges[0].to // "N/A"' "$app_json" 2>&1)
+                JQ_EXIT=$?
+                if [ $JQ_EXIT -ne 0 ]; then
+                  echo "   ❌ ERROR parsing .idRanges[0].to from $app_json (exit code: $JQ_EXIT): $TO"
+                  TO="N/A"
+                else
+                  echo "   ✅ ID Range To: $TO"
+                fi
+                
+                echo "   ✅ Adding row to README: | $NAME | $DESC | $FROM - $TO | $VER |"
+                echo "| $NAME | $DESC | $FROM - $TO | $VER |" >> README.md
+              fi
+            done
+            
+            echo ""
+            echo "✅ Updated root README.md with $APP_COUNT app(s)"
+          else
+            echo "ℹ️  No root README.md found, skipping update"
+          fi
+      
+      - name: Ensure Labels Exist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "🏷️  Ensuring required labels exist..."
+          
+          # Function to create label if it doesn't exist
+          create_label_if_missing() {
+            local label_name="$1"
+            local label_color="$2"
+            local label_description="$3"
+            
+            # Check if label exists (using -F for literal string matching)
+            if gh label list --limit 1000 | grep -F -q "$label_name"; then
+              echo "   ✅ Label '$label_name' already exists"
+            else
+              echo "   ➕ Creating label '$label_name'..."
+              if ! gh label create "$label_name" --color "$label_color" --description "$label_description" 2>&1; then
+                echo "   ⚠️  Warning: Could not create label '$label_name' (may lack permissions or label already exists)"
+              else
+                echo "   ✅ Created label '$label_name'"
+              fi
+            fi
+          }
+          
+          # Create required labels
+          create_label_if_missing "al-app" "0E8A16" "AL/Business Central app-related changes"
+          create_label_if_missing "enhancement" "A2EEEF" "New feature or request"
+          create_label_if_missing "bc-${{ steps.parse-bc-version.outputs.bc_version }}" "D4C5F9" "Business Central version ${{ steps.parse-bc-version.outputs.bc_version }}"
+          
+          echo "✅ Label check complete"
+      
+      - name: Merge to Main Branch
+        run: |
+          # Configure git
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # Sanitize app name for branch name (replace spaces and special chars with hyphens, lowercase)
+          APP_NAME_SANITIZED=$(echo "${{ inputs.app_name }}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | sed 's/--*/-/g' | sed 's/^-//' | sed 's/-$//')
+          
+          # Create and checkout branch
+          BRANCH_NAME="feature/add-app-${APP_NAME_SANITIZED}"
+          git checkout -b "$BRANCH_NAME"
+          
+          # Stage and commit changes
+          git add .
+          git commit -m "Add new AL app: ${{ inputs.app_name }}" \
+            -m "" \
+            -m "- App: ${{ inputs.app_name }}" \
+            -m "- App Version: ${{ steps.parse-bc-version.outputs.app_version }}" \
+            -m "- BC Version: ${{ steps.parse-bc-version.outputs.bc_version }}" \
+            -m "- ID Range: ${{ env.ID_FROM_VALIDATED }} - ${{ env.ID_TO_VALIDATED }}" \
+            -m "- Target: ${{ inputs.target }}" \
+            -m "- GUID: ${{ steps.generate-guid.outputs.guid }}"
+          
+          echo "📝 Merging changes to main branch..."
+          
+          DEFAULT_BRANCH="${{ github.event.repository.default_branch }}"
+          
+          # Switch to default branch and merge
+          git checkout "$DEFAULT_BRANCH"
+          
+          echo "🔀 Merging $BRANCH_NAME into $DEFAULT_BRANCH..."
+          
+          # Create detailed merge commit message
+          MERGE_MSG="➕ Add AL App: ${{ inputs.app_name }} (BC ${{ steps.parse-bc-version.outputs.bc_version }})"
+          MERGE_BODY=""
+          
+          # Check if initialization was performed
+          if [ "${{ env.NEEDS_INIT }}" = "true" ]; then
+            MERGE_BODY=$(printf '%s\n' \
+              "" \
+              "🆕 Repository Initialization" \
+              "" \
+              "This commit also initialized the repository:" \
+              "- Project Name: ${{ inputs.project_name }}" \
+              "- Author: ${{ inputs.author }}" \
+              "- Language: BC AL" \
+              "- All language-agnostic placeholders replaced" \
+              "")
+          fi
+          
+          # Merge with detailed commit message
+          git merge "$BRANCH_NAME" --no-ff -m "$MERGE_MSG" \
+            -m "$MERGE_BODY" \
+            -m "" \
+            -m "Configuration:" \
+            -m "- App Name: ${{ inputs.app_name }}" \
+            -m "- Description: ${{ inputs.app_description }}" \
+            -m "- Publisher: ${{ steps.set-publisher.outputs.publisher }}" \
+            -m "- App Version: ${{ steps.parse-bc-version.outputs.app_version }}" \
+            -m "- BC Version: ${{ steps.parse-bc-version.outputs.bc_version }}" \
+            -m "- Target: ${{ inputs.target }}" \
+            -m "- Folder Structure: ${{ inputs.folder_structure }}" \
+            -m "- ID Range: ${{ env.ID_FROM_VALIDATED }} - ${{ env.ID_TO_VALIDATED }}" \
+            -m "- GUID: ${{ steps.generate-guid.outputs.guid }}" \
+            -m "" \
+            -m "Automated by: Add AL App workflow" \
+            -m "Triggered by: @${{ github.actor }}"
+          
+          # Push merged changes to default branch
+          echo "📤 Pushing changes to $DEFAULT_BRANCH..."
+          git push origin "$DEFAULT_BRANCH"
+          
+          # Clean up the feature branch
+          echo "🧹 Cleaning up feature branch..."
+          git branch -d "$BRANCH_NAME" 2>/dev/null || true
+          
+          echo ""
+          echo "✅ AL App added successfully!"
+          echo "   Changes have been merged to $DEFAULT_BRANCH"
+          echo ""
+          echo "📝 Note: Changes were applied directly (no pull request created)"
+          echo "   This workflow uses direct commit to avoid permission issues."
+          echo "   You can review the changes in the commit history."
+      
+      - name: Workflow Summary
+        run: |
+          echo "## ➕ AL App Added Successfully!" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Check if initialization was performed
+          if [ "${{ env.NEEDS_INIT }}" = "true" ]; then
+            echo "### 🆕 Repository Initialized" >> $GITHUB_STEP_SUMMARY
+            echo "✅ Template placeholders replaced with:" >> $GITHUB_STEP_SUMMARY
+            echo "- **Project Name**: ${{ inputs.project_name }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Author**: ${{ inputs.author }}" >> $GITHUB_STEP_SUMMARY
+            echo "- **Language**: BC AL" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+          fi
+          
+          echo "✅ Created new AL app: **${{ inputs.app_name }}**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Configuration" >> $GITHUB_STEP_SUMMARY
+          echo "| Setting | Value |" >> $GITHUB_STEP_SUMMARY
+          echo "|---------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| App Name | ${{ inputs.app_name }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Publisher | ${{ steps.set-publisher.outputs.publisher }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| App Version | ${{ steps.parse-bc-version.outputs.app_version }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| BC Version | ${{ steps.parse-bc-version.outputs.bc_version }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| ID Range | ${{ env.ID_FROM_VALIDATED }} - ${{ env.ID_TO_VALIDATED }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| Target | ${{ inputs.target }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| GUID | ${{ steps.generate-guid.outputs.guid }} |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Location" >> $GITHUB_STEP_SUMMARY
+          echo "📁 \`${{ inputs.app_name }}/\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Next Steps" >> $GITHUB_STEP_SUMMARY
+          echo "1. Review the commit in your repository's commit history" >> $GITHUB_STEP_SUMMARY
+          echo "2. Open \`${{ inputs.app_name }}\` folder in VS Code" >> $GITHUB_STEP_SUMMARY
+          echo "3. Press F5 to publish to BC" >> $GITHUB_STEP_SUMMARY
+          echo "4. Start creating AL objects! 🎉" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Deployment Method" >> $GITHUB_STEP_SUMMARY
+          echo "- 🚀 **Direct Commit**: Changes applied directly to **${{ github.event.repository.default_branch }}** branch" >> $GITHUB_STEP_SUMMARY
+          echo "- 📝 **No PR Created**: Workflow uses direct commit to avoid permission issues" >> $GITHUB_STEP_SUMMARY
+          echo "- 🔍 **Review**: Check commit history to see all changes" >> $GITHUB_STEP_SUMMARY

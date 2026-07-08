@@ -1,0 +1,424 @@
+name: 🔧 Initialize Copilot Instructions (Plan B - Minimal)
+
+# Simple workflow that ONLY updates the configuration section in copilot-instructions.md
+# No mass file replacement, no complex sed logic, just a clean config update
+# Uses direct commit to avoid PR permission issues
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: 'Project Name (e.g., TaskMaster, InventoryPro)'
+        required: true
+        type: string
+      project_description:
+        description: 'Brief project description'
+        required: false
+        type: string
+        default: 'A professional application built with best practices'
+      author:
+        description: 'Author name or organization'
+        required: true
+        type: string
+      author_email:
+        description: 'Author email'
+        required: false
+        type: string
+        default: 'your.email@example.com'
+      github_username:
+        description: 'GitHub username'
+        required: false
+        type: string
+      primary_language:
+        description: 'Primary programming language'
+        required: true
+        type: choice
+        options:
+          - Python
+          - C#
+          - Java
+          - TypeScript
+          - BC AL
+          - Go
+          - Rust
+          - Other
+      tech_stack:
+        description: 'Technology stack (comma-separated)'
+        required: true
+        type: string
+      database:
+        description: 'Database system'
+        required: false
+        type: string
+        default: 'SQLite'
+      architecture:
+        description: 'Architecture pattern'
+        required: true
+        type: choice
+        options:
+          - 'Layered Architecture'
+          - 'Clean Architecture'
+          - 'MVC'
+          - 'MVVM'
+          - 'Microservices'
+          - 'Hexagonal'
+      target_audience:
+        description: 'Target users (e.g., "small business owners", "developers")'
+        required: false
+        type: string
+        default: 'users'
+      deployment_model:
+        description: 'Deployment model'
+        required: false
+        type: choice
+        options:
+          - 'Cloud SaaS'
+          - 'On-Premises'
+          - 'Self-Hosted'
+          - 'Hybrid'
+          - 'Desktop Application'
+        default: 'Self-Hosted'
+      deployment_environment:
+        description: 'Primary deployment environment'
+        required: false
+        type: choice
+        options:
+          - 'Desktop'
+          - 'Web'
+          - 'Mobile'
+          - 'Cloud'
+          - 'Hybrid'
+        default: 'Desktop'
+      primary_goals:
+        description: 'Primary project goals (comma-separated)'
+        required: false
+        type: string
+        default: 'reliability and usability'
+      needs_localization:
+        description: 'Multi-language support needed?'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  # Note: pull-requests: write NOT needed - workflow uses direct commit
+
+jobs:
+  initialize:
+    name: Update Copilot Configuration
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Validate copilot-instructions.md exists
+        run: |
+          if [ ! -f ".github/copilot-instructions.md" ]; then
+            echo "❌ Error: .github/copilot-instructions.md not found"
+            echo "Please ensure you're using the project template"
+            exit 1
+          fi
+          echo "✅ Found copilot-instructions.md"
+      
+      - name: Create backup
+        run: |
+          cp .github/copilot-instructions.md .github/copilot-instructions.md.backup
+          echo "📦 Created backup: .github/copilot-instructions.md.backup"
+      
+      - name: Set language-specific defaults
+        id: defaults
+        run: |
+          PRIMARY_LANG="${{ github.event.inputs.primary_language }}"
+          
+          # Set defaults based on language
+          case "$PRIMARY_LANG" in
+            "Python")
+              echo "gui_framework=PyQt6" >> $GITHUB_OUTPUT
+              echo "data_access=SQLAlchemy" >> $GITHUB_OUTPUT
+              echo "test_framework=pytest" >> $GITHUB_OUTPUT
+              echo "framework=Flask or FastAPI" >> $GITHUB_OUTPUT
+              echo "auth_method=bcrypt" >> $GITHUB_OUTPUT
+              echo "deployment=PyInstaller" >> $GITHUB_OUTPUT
+              ;;
+            "C#")
+              echo "gui_framework=WPF" >> $GITHUB_OUTPUT
+              echo "data_access=Entity Framework Core" >> $GITHUB_OUTPUT
+              echo "test_framework=xUnit" >> $GITHUB_OUTPUT
+              echo "framework=ASP.NET Core" >> $GITHUB_OUTPUT
+              echo "auth_method=Identity Framework" >> $GITHUB_OUTPUT
+              echo "deployment=.NET Publish" >> $GITHUB_OUTPUT
+              ;;
+            "Java")
+              echo "gui_framework=JavaFX" >> $GITHUB_OUTPUT
+              echo "data_access=Hibernate" >> $GITHUB_OUTPUT
+              echo "test_framework=JUnit" >> $GITHUB_OUTPUT
+              echo "framework=Spring Boot" >> $GITHUB_OUTPUT
+              echo "auth_method=Spring Security" >> $GITHUB_OUTPUT
+              echo "deployment=Maven/JAR" >> $GITHUB_OUTPUT
+              ;;
+            "TypeScript")
+              echo "gui_framework=React or Electron" >> $GITHUB_OUTPUT
+              echo "data_access=TypeORM" >> $GITHUB_OUTPUT
+              echo "test_framework=Jest" >> $GITHUB_OUTPUT
+              echo "framework=Node.js/Express" >> $GITHUB_OUTPUT
+              echo "auth_method=Passport.js" >> $GITHUB_OUTPUT
+              echo "deployment=npm build" >> $GITHUB_OUTPUT
+              ;;
+            "BC AL")
+              echo "gui_framework=Business Central Web Client" >> $GITHUB_OUTPUT
+              echo "data_access=AL Tables" >> $GITHUB_OUTPUT
+              echo "test_framework=AL Test Tool" >> $GITHUB_OUTPUT
+              echo "framework=BC Extensions v2.0" >> $GITHUB_OUTPUT
+              echo "auth_method=BC Authentication" >> $GITHUB_OUTPUT
+              echo "deployment=BC App Package" >> $GITHUB_OUTPUT
+              ;;
+            "Go")
+              echo "gui_framework=Fyne" >> $GITHUB_OUTPUT
+              echo "data_access=GORM" >> $GITHUB_OUTPUT
+              echo "test_framework=testing package" >> $GITHUB_OUTPUT
+              echo "framework=Go standard library" >> $GITHUB_OUTPUT
+              echo "auth_method=JWT" >> $GITHUB_OUTPUT
+              echo "deployment=Go Build" >> $GITHUB_OUTPUT
+              ;;
+            "Rust")
+              echo "gui_framework=Tauri" >> $GITHUB_OUTPUT
+              echo "data_access=Diesel" >> $GITHUB_OUTPUT
+              echo "test_framework=Cargo test" >> $GITHUB_OUTPUT
+              echo "framework=Actix or Rocket" >> $GITHUB_OUTPUT
+              echo "auth_method=JWT" >> $GITHUB_OUTPUT
+              echo "deployment=Cargo Build" >> $GITHUB_OUTPUT
+              ;;
+            *)
+              echo "gui_framework=Framework for ${PRIMARY_LANG}" >> $GITHUB_OUTPUT
+              echo "data_access=ORM for ${PRIMARY_LANG}" >> $GITHUB_OUTPUT
+              echo "test_framework=Test framework for ${PRIMARY_LANG}" >> $GITHUB_OUTPUT
+              echo "framework=Framework for ${PRIMARY_LANG}" >> $GITHUB_OUTPUT
+              echo "auth_method=Authentication for ${PRIMARY_LANG}" >> $GITHUB_OUTPUT
+              echo "deployment=Build system for ${PRIMARY_LANG}" >> $GITHUB_OUTPUT
+              ;;
+          esac
+      
+      - name: Update configuration using sed
+        run: |
+          echo "🔧 Updating project configuration..."
+          
+          FILE=".github/copilot-instructions.md"
+          
+          # Escape special characters for sed replacement (\, /, &)
+          escape_sed() {
+            printf '%s' "$1" | sed -e 's/\\/\\\\/g' -e 's/[\/&]/\\&/g'
+          }
+          
+          # Update core project information (matches any existing value, not just placeholders)
+          sed -i "s/^PROJECT_NAME: .*/PROJECT_NAME: \"$(escape_sed "${{ github.event.inputs.project_name }}")\"/" "$FILE"
+          sed -i "s/^PROJECT_DESCRIPTION: .*/PROJECT_DESCRIPTION: \"$(escape_sed "${{ github.event.inputs.project_description }}")\"/" "$FILE"
+          sed -i "s/^AUTHOR: .*/AUTHOR: \"$(escape_sed "${{ github.event.inputs.author }}")\"/" "$FILE"
+          sed -i "s/^AUTHOR_EMAIL: .*/AUTHOR_EMAIL: \"$(escape_sed "${{ github.event.inputs.author_email }}")\"/" "$FILE"
+          sed -i "s/^GITHUB_USERNAME: .*/GITHUB_USERNAME: \"$(escape_sed "${{ github.event.inputs.github_username }}")\"/" "$FILE"
+          
+          # Update technology stack
+          sed -i "s/^PRIMARY_LANGUAGE: .*/PRIMARY_LANGUAGE: \"$(escape_sed "${{ github.event.inputs.primary_language }}")\"/" "$FILE"
+          sed -i "s/^TECH_STACK: .*/TECH_STACK: \"$(escape_sed "${{ github.event.inputs.tech_stack }}")\"/" "$FILE"
+          sed -i "s/^FRAMEWORK: .*/FRAMEWORK: \"$(escape_sed "${{ steps.defaults.outputs.framework }}")\"/" "$FILE"
+          sed -i "s/^GUI_FRAMEWORK: .*/GUI_FRAMEWORK: \"$(escape_sed "${{ steps.defaults.outputs.gui_framework }}")\"/" "$FILE"
+          sed -i "s/^DATABASE: .*/DATABASE: \"$(escape_sed "${{ github.event.inputs.database }}")\"/" "$FILE"
+          sed -i "s/^DATA_ACCESS: .*/DATA_ACCESS: \"$(escape_sed "${{ steps.defaults.outputs.data_access }}")\"/" "$FILE"
+          sed -i "s/^ARCHITECTURE_PATTERN: .*/ARCHITECTURE_PATTERN: \"$(escape_sed "${{ github.event.inputs.architecture }}")\"/" "$FILE"
+          sed -i "s/^TEST_FRAMEWORK: .*/TEST_FRAMEWORK: \"$(escape_sed "${{ steps.defaults.outputs.test_framework }}")\"/" "$FILE"
+          sed -i "s/^AUTH_METHOD: .*/AUTH_METHOD: \"$(escape_sed "${{ steps.defaults.outputs.auth_method }}")\"/" "$FILE"
+          sed -i "s/^DEPLOYMENT: .*/DEPLOYMENT: \"$(escape_sed "${{ steps.defaults.outputs.deployment }}")\"/" "$FILE"
+          
+          # Update project context (use workflow inputs instead of hardcoded defaults)
+          sed -i "s/^TARGET_AUDIENCE: .*/TARGET_AUDIENCE: \"$(escape_sed "${{ github.event.inputs.target_audience }}")\"/" "$FILE"
+          sed -i "s/^DEPLOYMENT_MODEL: .*/DEPLOYMENT_MODEL: \"$(escape_sed "${{ github.event.inputs.deployment_model }}")\"/" "$FILE"
+          sed -i "s/^DEPLOYMENT_ENVIRONMENT: .*/DEPLOYMENT_ENVIRONMENT: \"$(escape_sed "${{ github.event.inputs.deployment_environment }}")\"/" "$FILE"
+          sed -i "s/^PRIMARY_GOALS: .*/PRIMARY_GOALS: \"$(escape_sed "${{ github.event.inputs.primary_goals }}")\"/" "$FILE"
+          
+          # Update features (use sensible defaults based on project type)
+          sed -i "s/^FEATURE_AREA_1: .*/FEATURE_AREA_1: \"Core Functionality\"/" "$FILE"
+          sed -i "s/^FEATURE_DESCRIPTION_1: .*/FEATURE_DESCRIPTION_1: \"Main application features\"/" "$FILE"
+          sed -i "s/^FEATURE_AREA_2: .*/FEATURE_AREA_2: \"Data Management\"/" "$FILE"
+          sed -i "s/^FEATURE_DESCRIPTION_2: .*/FEATURE_DESCRIPTION_2: \"Manage application data\"/" "$FILE"
+          sed -i "s/^FEATURE_AREA_3: .*/FEATURE_AREA_3: \"User Interface\"/" "$FILE"
+          sed -i "s/^FEATURE_DESCRIPTION_3: .*/FEATURE_DESCRIPTION_3: \"User interaction and workflows\"/" "$FILE"
+          sed -i "s/^FEATURE_AREA_4: .*/FEATURE_AREA_4: \"Reporting\"/" "$FILE"
+          sed -i "s/^FEATURE_DESCRIPTION_4: .*/FEATURE_DESCRIPTION_4: \"Generate reports and analytics\"/" "$FILE"
+          
+          # Update optional settings (deterministic - always set to true or false)
+          if [ "${{ github.event.inputs.needs_localization }}" = "true" ]; then
+            sed -i "s/^NEEDS_LOCALIZATION: .*/NEEDS_LOCALIZATION: true/" "$FILE"
+          else
+            sed -i "s/^NEEDS_LOCALIZATION: .*/NEEDS_LOCALIZATION: false/" "$FILE"
+          fi
+          
+          echo "✅ Configuration updated"
+      
+      - name: Cleanup language-specific examples (post-init)
+        id: cleanup
+        continue-on-error: true  # Don't fail the whole workflow if cleanup fails
+        run: |
+          echo "🧹 Running post-initialization cleanup..."
+          python3 --version
+          
+          # Helper: compute MD5 of a file using python3 for portability (md5sum not on macOS)
+          file_md5() { python3 -c "import hashlib,sys; print(hashlib.md5(open(sys.argv[1],'rb').read()).hexdigest())" "$1" 2>/dev/null || echo "none"; }
+          
+          # Record file hash before cleanup to detect actual changes
+          hash_before=$(file_md5 .github/copilot-instructions.md)
+          
+          # Run cleanup script; fall back gracefully if it fails
+          python3 .github/scripts/cleanup_copilot_instructions.py || {
+            echo "⚠️  Cleanup step failed (non-critical). Continuing workflow."
+            echo "You can run it manually later: python3 .github/scripts/cleanup_copilot_instructions.py"
+          }
+          
+          # Set output so the Summary step and commit message can display an accurate message.
+          # examples_removed=true when either:
+          #   (a) the instructions file changed (examples pruned), OR
+          #   (b) the cleanup script deleted one or more tracked root tooling files.
+          hash_after=$(file_md5 .github/copilot-instructions.md)
+          _cleanup_changed="false"
+          if [[ "$hash_before" != "$hash_after" ]]; then
+            _cleanup_changed="true"
+          elif git diff --name-only --diff-filter=D -- \
+               setup.py requirements.txt build-all.ps1 build-translations.ps1 build-all.sh \
+               2>/dev/null | grep -q .; then
+            # At least one tracked root tooling file was deleted by the cleanup script
+            # (shows up as a working-tree deletion before staging).
+            _cleanup_changed="true"
+          fi
+          echo "examples_removed=${_cleanup_changed}" >> "$GITHUB_OUTPUT"
+          
+          echo "✅ Cleanup step complete"
+      
+      - name: Commit and push directly to default branch
+        # Security: use environment variables for workflow inputs to prevent shell injection.
+        # Values from ${{ github.event.inputs.* }} are passed as env vars, then referenced
+        # as ${VAR} in the shell. This avoids direct interpolation of untrusted strings into
+        # shell commands.
+        env:
+          PROJECT_NAME: ${{ github.event.inputs.project_name }}
+          PRIMARY_LANGUAGE: ${{ github.event.inputs.primary_language }}
+          TECH_STACK: ${{ github.event.inputs.tech_stack }}
+          DATABASE: ${{ github.event.inputs.database }}
+          ARCHITECTURE: ${{ github.event.inputs.architecture }}
+          ACTOR: ${{ github.actor }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EXAMPLES_REMOVED: ${{ steps.cleanup.outputs.examples_removed }}
+        run: |
+          echo "📦 Committing changes..."
+          
+          # Configure git
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # Stage the instructions file (modified by substitution + cleanup) and its backup.
+          git add .github/copilot-instructions.md .github/copilot-instructions.md.backup
+          # Stage deletions of root tooling files the cleanup script may have removed.
+          # '-u' ensures only already-tracked files are staged; untracked files are ignored.
+          for _f in setup.py requirements.txt build-all.ps1 build-translations.ps1 build-all.sh; do
+            git add -u -- "$_f" 2>/dev/null || true
+          done
+          
+          # Check if there are any staged changes before committing
+          if git diff --cached --quiet; then
+            echo "ℹ️ No changes to commit; configuration is already up to date."
+          else
+            # Map workflow input name to the canonical label used in the doc
+            # (mirrors _WORKFLOW_MAPPING in cleanup_copilot_instructions.py).
+            DISPLAY_LANGUAGE="${PRIMARY_LANGUAGE}"
+            if [[ "${PRIMARY_LANGUAGE}" == "BC AL" ]]; then
+              DISPLAY_LANGUAGE="AL Language"
+            fi
+
+            # Commit with detailed message (using env vars to avoid injection)
+            # Build optional cleanup lines only when examples were actually removed.
+            # Use "${arr[@]+"${arr[@]}"}" to safely expand an empty array under set -u
+            # (set -u/nounset treats unset variables as errors; empty declared arrays are
+            # safe in bash 4.4+ but the conditional expansion guards older versions too).
+            CLEANUP_LINES=()
+            if [[ "${EXAMPLES_REMOVED}" == "true" ]]; then
+              CLEANUP_LINES=(
+                -m ""
+                -m "Post-Init Cleanup:"
+                -m "- Removed language examples not relevant to ${DISPLAY_LANGUAGE}"
+                -m "- Kept only ${DISPLAY_LANGUAGE} examples for focused documentation"
+                -m "- Removed language-specific build scripts for other languages (if any)"
+              )
+            fi
+            git commit -m "🔧 Initialize Copilot Instructions: ${PROJECT_NAME}" \
+              -m "" \
+              -m "Post-initialization: Configuration updated" \
+              -m "" \
+              -m "Configuration:" \
+              -m "- Project: ${PROJECT_NAME}" \
+              -m "- Language: ${PRIMARY_LANGUAGE}" \
+              -m "- Tech Stack: ${TECH_STACK}" \
+              -m "- Database: ${DATABASE}" \
+              -m "- Architecture: ${ARCHITECTURE}" \
+              "${CLEANUP_LINES[@]+"${CLEANUP_LINES[@]}"}" \
+              -m "" \
+              -m "Automated by: Initialize Copilot Instructions workflow (Plan B)" \
+              -m "Triggered by: ${ACTOR}"
+            
+            # Push directly to default branch
+            echo "📤 Pushing to ${DEFAULT_BRANCH}..."
+            git push origin "HEAD:${DEFAULT_BRANCH}"
+            
+            echo "✅ Changes committed and pushed!"
+          fi
+      
+      - name: Summary
+        env:
+          PROJECT_NAME: ${{ github.event.inputs.project_name }}
+          PRIMARY_LANGUAGE: ${{ github.event.inputs.primary_language }}
+          TECH_STACK: ${{ github.event.inputs.tech_stack }}
+          DATABASE: ${{ github.event.inputs.database }}
+          ARCHITECTURE: ${{ github.event.inputs.architecture }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          EXAMPLES_REMOVED: ${{ steps.cleanup.outputs.examples_removed }}
+        run: |
+          echo "## 🎯 Copilot Instructions Initialized" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ Successfully updated .github/copilot-instructions.md configuration" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### ⚡ What Changed" >> $GITHUB_STEP_SUMMARY
+          echo "- ✏️  Updated CONFIGURATION section in copilot-instructions.md" >> $GITHUB_STEP_SUMMARY
+          echo "- 📦 Committed backup file (.github/copilot-instructions.md.backup) to ${DEFAULT_BRANCH}" >> $GITHUB_STEP_SUMMARY
+          if [[ "${EXAMPLES_REMOVED}" == "true" ]]; then
+            echo "- 🧹 Removed language examples not relevant to ${PRIMARY_LANGUAGE}" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- ℹ️  Language examples were already clean (or cleanup was skipped for this language)" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "- 🚀 Committed directly to **${DEFAULT_BRANCH}** branch" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📋 Configuration" >> $GITHUB_STEP_SUMMARY
+          echo "- **Project**: ${PROJECT_NAME}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Language**: ${PRIMARY_LANGUAGE}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tech Stack**: ${TECH_STACK}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Database**: ${DATABASE}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Architecture**: ${ARCHITECTURE}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### ✅ Benefits of Plan B Approach" >> $GITHUB_STEP_SUMMARY
+          if [[ "${EXAMPLES_REMOVED}" == "true" ]]; then
+            echo "- ✅ **Thorough**: Configuration and language examples updated" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- ✅ **Simple**: Only the configuration section updated" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "- ✅ **Reliable**: No PR permission issues" >> $GITHUB_STEP_SUMMARY
+          echo "- ✅ **Fast**: Immediate deployment" >> $GITHUB_STEP_SUMMARY
+          if [[ "${EXAMPLES_REMOVED}" == "true" ]]; then
+            echo "- ✅ **Clean**: Documentation focused on ${PRIMARY_LANGUAGE} only" >> $GITHUB_STEP_SUMMARY
+          fi
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 📝 Next Steps" >> $GITHUB_STEP_SUMMARY
+          echo "1. Review the commit in your repository" >> $GITHUB_STEP_SUMMARY
+          echo "2. Check \`.github/copilot-instructions.md\` configuration section" >> $GITHUB_STEP_SUMMARY
+          echo "3. Start using GitHub Copilot - it will now use your custom configuration" >> $GITHUB_STEP_SUMMARY
+          echo "4. (Optional) Customize other template files with placeholders if needed" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🔄 No PR Created" >> $GITHUB_STEP_SUMMARY
+          echo "This workflow uses **direct commit** to avoid permission issues." >> $GITHUB_STEP_SUMMARY
+          echo "Changes are live immediately in the default branch." >> $GITHUB_STEP_SUMMARY

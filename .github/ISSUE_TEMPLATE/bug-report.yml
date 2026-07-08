@@ -1,0 +1,170 @@
+name: 🐛 Bug Report
+description: Report a bug or issue in the system
+title: "[BUG] "
+labels: ["bug"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🤖 Instructions for GitHub Copilot
+        
+        **This task is for the Developer agent.**
+        
+        **BEFORE fixing the bug:**
+        
+        1. **Read** `SESSION_LOG.md` for recent changes and known issues
+        2. **Check logs** at `logs/app.log` and `logs/errors.log`
+        3. **Reproduce** the bug following steps below
+        4. **Identify** root cause
+        5. **Test fix** before committing
+        6. **Do NOT auto-build** - Ask before running build/package scripts
+        7. **Update** SESSION_LOG.md with fix details
+        
+        ---
+        
+  - type: textarea
+    id: bug-description
+    attributes:
+      label: Bug Description
+      description: What's wrong? What did you expect vs what happened?
+      placeholder: |
+        Expected: Sales report should show all transactions
+        Actual: Sales report is empty even though there are sales
+    validations:
+      required: true
+      
+  - type: textarea
+    id: steps-to-reproduce
+    attributes:
+      label: Steps to Reproduce
+      description: How can we reproduce this bug?
+      placeholder: |
+        1. Login as admin
+        2. Go to Reports screen
+        3. Select "Daily Sales Report"
+        4. Click "Generate Report"
+        5. See empty table (but database has sales)
+    validations:
+      required: true
+      
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Where did this happen?
+      value: |
+        - OS: Windows 10/11
+        - Language/Runtime Version: 
+        - Branch: main
+        - Last Working Version: 
+    validations:
+      required: false
+      
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error Logs
+      description: |
+        **For Copilot:** Check `logs/errors.log` and paste relevant errors here
+      placeholder: |
+        Paste error from logs/errors.log:
+        
+        2025-12-23 14:30:45 - ERROR - Failed to generate report: ...
+    validations:
+      required: false
+      
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      description: How bad is this bug?
+      options:
+        - "🔴 Critical (System crash, data loss)"
+        - "🟠 High (Major feature broken)"
+        - "🟡 Medium (Feature partially broken)"
+        - "🟢 Low (Minor issue, has workaround)"
+    validations:
+      required: true
+      
+  - type: textarea
+    id: affected-components
+    attributes:
+      label: Affected Components
+      description: |
+        **For Copilot:** Which files/components are likely involved?
+      placeholder: |
+        - src/services/report_service.py
+        - src/gui/screens/reports_screen.py
+    validations:
+      required: false
+      
+  - type: textarea
+    id: investigation-notes
+    attributes:
+      label: Investigation Notes (For Copilot)
+      description: |
+        **For Copilot Developer Agent:** Use this space to document your investigation
+      placeholder: |
+        ## Root Cause Analysis
+        
+        - Checked database: X sales records exist
+        - Checked service method: [finding]
+        - Checked GUI code: [finding]
+        
+        ## Root Cause
+        
+        [What's causing the bug]
+        
+        ## Fix Plan
+        
+        1. Modify X
+        2. Add validation Y
+        3. Test scenario Z
+    validations:
+      required: false
+      
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 🎯 Quick Fix Workflow for Copilot
+        
+        ```bash
+        # 1. Check recent changes
+        cat SESSION_LOG.md
+        
+        # 2. Check error logs
+        cat logs/errors.log
+        
+        # 3. Identify affected files
+        # Use grep or semantic search
+        
+        # 4. Make fix
+        # Edit the affected files
+        
+        # 5. Test the fix
+        # Run the application or tests
+        
+        # 6. Verify fix works
+        # Follow reproduction steps above
+        
+        # 7. Update SESSION_LOG.md
+        # Document the fix
+        ```
+        
+        ## 📚 Debugging Resources
+        
+        - **Session Log**: `SESSION_LOG.md` (recent changes, known issues)
+        - **Error Logs**: `logs/errors.log` (full error details)
+        - **General Logs**: `logs/app.log` (all operations)
+        - **Architecture**: `docs/development/ARCHITECTURE.md`
+        - **Testing Guide**: `docs/development/TESTING.md`
+        
+        ## ⚠️ Important Reminders
+        
+        - **Test before committing** - Run the application and/or test suite
+        - **Do NOT auto-build** - Ask before using packaging tools
+        - **Check logs** - Errors often have stack traces with line numbers
+        - **Update SESSION_LOG.md** - Document what you fixed

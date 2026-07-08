@@ -1,0 +1,108 @@
+name: 📄 DOCX Manual Conversion Request
+description: Request conversion of a Markdown user manual to DOCX format
+title: "[DOCX] Convert Manual: "
+labels: ["documentation", "docx-conversion"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## DOCX Manual Conversion Request
+        
+        Use this form to request conversion of a Markdown user manual to professional DOCX format.
+        
+        **Note**: The original Markdown file is the source of truth. DOCX is generated for professional distribution to customers.
+
+  - type: input
+    id: manual_file
+    attributes:
+      label: Manual File Path
+      description: Path to the Markdown manual file to convert
+      placeholder: "docs/test-scenarios/USER_MANUAL_CUSTOMER_REGISTRATION.md"
+    validations:
+      required: true
+
+  - type: input
+    id: output_file
+    attributes:
+      label: Output File Path
+      description: Where to save the generated DOCX file
+      placeholder: "docs/manuals/USER_MANUAL_CUSTOMER_REGISTRATION.docx"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: template
+    attributes:
+      label: DOCX Template
+      description: Which template to use for formatting
+      options:
+        - default-template.docx (Standard professional)
+        - internal-template.docx (Internal documentation)
+        - custom (I will provide template path)
+      default: 0
+    validations:
+      required: true
+
+  - type: input
+    id: custom_template
+    attributes:
+      label: Custom Template Path (if selected above)
+      description: Path to custom DOCX template
+      placeholder: "docs/manual-templates/docx-templates/my-template.docx"
+    validations:
+      required: false
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: Target Language
+      description: Language for the manual (translation if not English)
+      options:
+        - English (en)
+        - German (de)
+        - French (fr)
+        - Spanish (es)
+        - Italian (it)
+        - Portuguese (pt)
+        - Dutch (nl)
+        - Other (specify in additional notes)
+      default: 0
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: translation
+    attributes:
+      label: Translation Options
+      description: Check if translation is needed
+      options:
+        - label: Translate content to target language
+        - label: Manual translation already exists (use existing translated .md file)
+
+  - type: textarea
+    id: additional_notes
+    attributes:
+      label: Additional Notes
+      description: Any special requirements or notes for the conversion
+      placeholder: |
+        - Special formatting needed
+        - Specific sections to emphasize
+        - Branding requirements
+        - Distribution details
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-Conversion Checklist
+      description: Please verify before submitting
+      options:
+        - label: The Markdown manual file exists and is complete
+          required: true
+        - label: I have reviewed the manual for accuracy
+          required: true
+        - label: The manual follows the USER_MANUAL_TEMPLATE.md structure
+          required: false
+        - label: All screenshots and visual guides are included (if applicable)
+          required: false

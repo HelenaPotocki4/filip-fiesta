@@ -1,0 +1,223 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Template Configuration Schema",
+  "description": "Configuration schema for New-Project-Template initialization",
+  "type": "object",
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Configuration file version"
+    },
+    "template": {
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean",
+          "description": "Whether the template has been initialized"
+        },
+        "initialization_date": {
+          "type": ["string", "null"],
+          "description": "ISO 8601 date when template was initialized"
+        }
+      },
+      "required": ["initialized"]
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Project name"
+        },
+        "description": {
+          "type": "string",
+          "description": "Project description"
+        },
+        "version": {
+          "type": "string",
+          "description": "Initial project version"
+        }
+      },
+      "required": ["name"]
+    },
+    "author": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Author name or organization"
+        },
+        "email": {
+          "type": "string",
+          "description": "Author email address"
+        },
+        "github_username": {
+          "type": "string",
+          "description": "GitHub username"
+        }
+      },
+      "required": ["name"]
+    },
+    "technical": {
+      "type": "object",
+      "properties": {
+        "primary_language": {
+          "type": "string",
+          "description": "Primary programming language (matches PRIMARY_LANGUAGE in template)"
+        },
+        "tech_stack": {
+          "type": "string",
+          "description": "Technology stack"
+        },
+        "framework": {
+          "type": "string",
+          "description": "Primary application framework"
+        },
+        "gui_framework": {
+          "type": "string",
+          "description": "GUI/UI framework"
+        },
+        "database": {
+          "type": "string",
+          "description": "Database system"
+        },
+        "data_access": {
+          "type": "string",
+          "description": "Data access layer (ORM or approach)"
+        },
+        "architecture_pattern": {
+          "type": "string",
+          "description": "Architecture pattern (matches ARCHITECTURE_PATTERN in template)"
+        },
+        "test_framework": {
+          "type": "string",
+          "description": "Testing framework"
+        },
+        "auth_method": {
+          "type": "string",
+          "description": "Authentication method"
+        },
+        "deployment": {
+          "type": "string",
+          "description": "Deployment method or platform"
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "description": "Project context and scope",
+      "properties": {
+        "target_audience": {
+          "type": "string",
+          "description": "Target users or audience"
+        },
+        "deployment_model": {
+          "type": "string",
+          "description": "Deployment model (cloud, on-premises, hybrid, etc.)"
+        },
+        "deployment_environment": {
+          "type": "string",
+          "description": "Deployment environment (Desktop, Web, Mobile, etc.)"
+        },
+        "primary_goals": {
+          "type": "string",
+          "description": "Primary project goals"
+        },
+        "user_personas": {
+          "type": "string",
+          "description": "Detailed user personas"
+        }
+      }
+    },
+    "features": {
+      "type": "object",
+      "description": "Primary feature areas",
+      "properties": {
+        "feature_1": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "string",
+              "description": "Feature area name"
+            },
+            "description": {
+              "type": "string",
+              "description": "Feature description"
+            }
+          }
+        },
+        "feature_2": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "string",
+              "description": "Feature area name"
+            },
+            "description": {
+              "type": "string",
+              "description": "Feature description"
+            }
+          }
+        },
+        "feature_3": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "string",
+              "description": "Feature area name"
+            },
+            "description": {
+              "type": "string",
+              "description": "Feature description"
+            }
+          }
+        },
+        "feature_4": {
+          "type": "object",
+          "properties": {
+            "area": {
+              "type": "string",
+              "description": "Feature area name"
+            },
+            "description": {
+              "type": "string",
+              "description": "Feature description"
+            }
+          }
+        }
+      }
+    },
+    "options": {
+      "type": "object",
+      "description": "Optional settings",
+      "properties": {
+        "needs_localization": {
+          "type": "boolean",
+          "description": "Whether multi-language support is needed"
+        }
+      }
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "license": {
+          "type": "string",
+          "description": "License type"
+        },
+        "year": {
+          "type": "string",
+          "description": "Current year"
+        },
+        "date": {
+          "type": "string",
+          "description": "Current date"
+        },
+        "entity_name": {
+          "type": "string",
+          "description": "Generic entity name for examples"
+        }
+      }
+    }
+  },
+  "required": ["version", "template", "project", "author"]
+}

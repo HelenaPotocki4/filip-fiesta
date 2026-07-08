@@ -1,0 +1,84 @@
+# Global Exclusion Patterns
+# Files and directories that should NEVER be included in any distribution
+
+# Template development artifacts - specific files only
+docs/specs/pending/FEATURE_*.md
+docs/specs/pending/UPDATE_*.md
+docs/specs/pending/BUG_*.md
+# Keep these:
+# docs/specs/pending/INDEX.md (will be cleaned by script)
+# docs/specs/pending/README.md (keep as-is)
+# docs/specs/pending/_SPEC_TEMPLATE.md (keep as template)
+
+# Template-specific documentation
+.github/TEMPLATE_*.md
+TEMPLATE_CHANGELOG.md
+.github/TEMPLATE_FEATURES.md
+.github/TEMPLATE_README.md
+.github/TEMPLATE_UPDATE_SUMMARY.md
+
+# Distribution build system itself
+.github/.distribution-build/
+distribution/
+
+# Git repository
+.git/
+# Note: .gitignore is NOT excluded - distributions need their own .gitignore
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+
+# Build outputs
+build/
+dist/
+*.egg-info/
+
+# Virtual environments
+venv/
+ENV/
+env/
+
+# Logs (keep structure, exclude files)
+logs/*.log
+logs/*.txt
+
+# Data files (keep structure, exclude actual data)
+data/*.db
+data/*.sqlite
+data/*.sqlite3
+
+# Backups
+backups/*.db
+backups/*.sql
+
+# Testing artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.bak
+*.backup
+~*
+
+# Language-specific artifacts (handled by language configs)
+# These patterns are overridden by language-specific configs

@@ -1,0 +1,62 @@
+# C# / .NET Distribution Configuration
+# Version: 1.0.0
+
+language: csharp
+display_name: "C# / .NET"
+description: "C# .NET project template with WPF, Entity Framework, and xUnit"
+
+# C#-specific files to include
+include_files:
+  - "*.cs"
+  - "*.csproj"
+  - "*.sln"
+  - "appsettings.json"
+  - "*.config"
+  - "src/**/*.cs"
+  - "tests/**/*.cs"
+
+# C#-specific exclusions
+exclude_files:
+  # Exclude other language files
+  - "*.py"
+  - setup.py
+  - requirements.txt
+  - "*.al"
+  - "app.json"
+  - "go.mod"
+  - "package.json"
+  - "tsconfig.json"
+
+# Customizations for this language
+customizations:
+  copilot_instructions:
+    focus_language: "C#"
+    examples_to_keep:
+      - "C#"
+      - ".NET"
+    examples_to_remove:
+      - "Python"
+      - "AL Language"
+      - "TypeScript"
+      - "Go"
+      - "Java"
+  
+  agents:
+    developer_agent:
+      expertise: "C#, .NET, WPF, Entity Framework, xUnit"
+      patterns: "Microsoft C# conventions, async/await patterns"
+    
+    reviewer_agent:
+      focus: "C# code quality, SOLID principles, async patterns"
+
+# README customization
+readme_replacements:
+  "{{PROGRAMMING_LANGUAGE}}": "C# 12 (.NET 8)"
+  "{{GUI_FRAMEWORK}}": "WPF / Avalonia"
+  "{{DATABASE_FRAMEWORK}}": "Entity Framework Core"
+  "{{TEST_FRAMEWORK}}": "xUnit / NUnit"
+
+# Dependencies note
+dependencies_file: "*.csproj"
+setup_command: "dotnet restore"
+run_command: "dotnet run"

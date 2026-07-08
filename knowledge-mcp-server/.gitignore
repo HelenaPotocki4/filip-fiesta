@@ -1,0 +1,8 @@
+__pycache__/
+.venv/
+*.egg-info/
+knowledge.db
+*.db-shm
+*.db-wal
+.env
+model_cache/

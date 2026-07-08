@@ -1,0 +1,278 @@
+name: 🔍 Code Review Request
+description: Request code review from Reviewer agent
+title: "[REVIEW] "
+labels: ["review", "quality-check"]
+assignees: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## 🤖 Instructions for GitHub Copilot
+        
+        **This task is for the Reviewer agent.**
+        
+        **Review Process:**
+        
+        1. **Read** the specification (if implementation from spec)
+        2. **Review code changes** listed below
+        3. **Check compliance** with project standards
+        4. **Validate** architecture, security, testing
+        5. **Provide feedback** using review format
+        6. **Update** spec status in INDEX.md if approved
+        
+        ---
+        
+  - type: textarea
+    id: changes-summary
+    attributes:
+      label: Changes Summary
+      description: What was changed and why?
+      placeholder: |
+        ## What Changed
+        - Implemented location/register selection
+        - Added user defaults to database
+        - Created LocationRegisterDialog
+        
+        ## Why
+        - Users need to select their cashier station at login
+        - Improves multi-location support
+    validations:
+      required: true
+      
+  - type: textarea
+    id: files-changed
+    attributes:
+      label: Files Changed
+      description: List all modified/created files
+      placeholder: |
+        Modified:
+        - src/database/models.py
+        - src/services/auth_service.py
+        - src/gui/login_window.py
+        
+        Created:
+        - src/gui/dialogs/location_register_dialog.py
+        - tests/test_services/test_location_register.py
+    validations:
+      required: true
+      
+  - type: input
+    id: spec-reference
+    attributes:
+      label: Specification Reference
+      description: If implementing from spec, link to it
+      placeholder: "docs/specs/pending/FEATURE_LOCATION_REGISTER_SELECTION_SPEC.md"
+    validations:
+      required: false
+      
+  - type: dropdown
+    id: review-focus
+    attributes:
+      label: Review Focus Areas
+      description: What should the reviewer focus on?
+      multiple: true
+      options:
+        - "Code Quality (style, type hints, docstrings)"
+        - "Architecture (layer separation, patterns)"
+        - "Database (schema, transactions, denormalization)"
+        - "Security (validation, auth, injection)"
+        - "Testing (coverage, quality, edge cases)"
+        - "Performance (queries, indexes, response time)"
+        - "Error Handling (exceptions, logging)"
+        - "Documentation (comments, docstrings)"
+    validations:
+      required: true
+      
+  - type: textarea
+    id: testing-completed
+    attributes:
+      label: Testing Completed
+      description: What testing has been done?
+      value: |
+        ## Unit Tests
+        - [ ] All service methods tested
+        - [ ] Database operations tested
+        - [ ] Validation logic tested
+        - [ ] Error scenarios tested
+        
+        ## Integration Tests
+        - [ ] End-to-end workflows tested
+        - [ ] Database transactions tested
+        - [ ] GUI integration tested
+        
+        ## Manual Testing
+        - [ ] Happy path tested
+        - [ ] Error scenarios tested
+        - [ ] Edge cases tested
+        - [ ] Performance acceptable
+        
+        ## Test Results
+        - Tests run: X passed, Y failed
+        - Coverage: Z%
+    validations:
+      required: false
+      
+  - type: textarea
+    id: concerns
+    attributes:
+      label: Areas of Concern
+      description: Any specific concerns or questions?
+      placeholder: |
+        - Not sure if database transaction handling is correct
+        - Performance might be slow with large datasets
+        - Need confirmation on validation rules
+    validations:
+      required: false
+      
+  - type: textarea
+    id: review-checklist
+    attributes:
+      label: Review Checklist (For Reviewer Agent)
+      description: |
+        **For Copilot Reviewer:** Use this checklist during review
+      value: |
+        ## Code Quality ✓
+        - [ ] Follows project style guide
+        - [ ] Type hints/annotations on all functions
+        - [ ] Docstrings/documentation present
+        - [ ] Clear variable/function names
+        - [ ] No code duplication
+        - [ ] Comments explain "why" not "what"
+        
+        ## Architecture ✓
+        - [ ] Follows 3-layer pattern (GUI → Services → Database)
+        - [ ] No business logic in GUI
+        - [ ] Services are testable
+        - [ ] Proper separation of concerns
+        - [ ] Dependencies injected
+        - [ ] No tight coupling
+        
+        ## Database ✓
+        - [ ] ORM/data access layer used (no raw SQL unless justified)
+        - [ ] Transactions properly managed
+        - [ ] Foreign keys correct
+        - [ ] Denormalization rules followed
+        - [ ] Deletion validation present
+        - [ ] Indexes on query columns
+        - [ ] Migration tested
+        
+        ## Security ✓
+        - [ ] Passwords hashed (not plain text)
+        - [ ] Input validation present
+        - [ ] SQL injection prevented
+        - [ ] No sensitive data in logs
+        - [ ] Audit logging for critical ops
+        - [ ] Authorization checks
+        
+        ## Testing ✓
+        - [ ] Unit tests for business logic
+        - [ ] Integration tests for workflows
+        - [ ] Edge cases covered
+        - [ ] Error scenarios tested
+        - [ ] Mocks used appropriately
+        - [ ] Coverage ≥ 80%
+        
+        ## Performance ✓
+        - [ ] Queries optimized
+        - [ ] No N+1 query problems
+        - [ ] Large datasets paginated
+        - [ ] Response times within targets
+        - [ ] Proper indexing
+        
+        ## Error Handling ✓
+        - [ ] Try-except blocks present
+        - [ ] User-friendly error messages
+        - [ ] Errors logged with context
+        - [ ] Graceful degradation
+        - [ ] No silent failures
+        
+        ## Logging ✓
+        - [ ] Uses project logger (get_logger or equivalent)
+        - [ ] Appropriate log levels
+        - [ ] Context in log messages
+        - [ ] exc_info=True on errors
+        - [ ] No sensitive data logged
+        
+        ## Documentation ✓
+        - [ ] Docstrings complete
+        - [ ] README updated if needed
+        - [ ] SESSION_LOG.md updated
+        - [ ] Spec archived if completed
+    validations:
+      required: false
+      
+  - type: textarea
+    id: review-findings
+    attributes:
+      label: Review Findings (Filled by Reviewer)
+      description: |
+        **For Copilot Reviewer:** Document your findings here
+      placeholder: |
+        ## ✅ Strengths
+        - Clean code structure
+        - Good test coverage
+        - Proper error handling
+        
+        ## ⚠️ Issues Found
+        
+        ### Critical (Must Fix)
+        - [file:line] Issue description
+        
+        ### Important (Should Fix)
+        - [file:line] Issue description
+        
+        ### Minor (Nice to Have)
+        - Suggestion 1
+        
+        ## 📝 Recommendations
+        - Consider X for better Y
+        - Could optimize Z
+        
+        ## ✓ Decision
+        - [ ] Approved - Ready to merge
+        - [ ] Approved with minor changes
+        - [ ] Request changes - Issues must be fixed
+    validations:
+      required: false
+      
+  - type: markdown
+    attributes:
+      value: |
+        ---
+        
+        ## 🎯 Review Process for Copilot
+        
+        ```bash
+        # 1. Read the specification (if applicable)
+        cat docs/specs/pending/[SPEC_NAME].md
+        
+        # 2. Review changed files
+        # Check each file listed in "Files Changed"
+        
+        # 3. Check compliance with standards
+        # Use the review checklist above
+        
+        # 4. Run tests
+        # Use project-specific test command
+        
+        # 5. Check coverage (if available)
+        # Use project-specific coverage command
+        
+        # 6. Document findings
+        # Fill in "Review Findings" section above
+        ```
+        
+        ## 📚 Review Resources
+        
+        - **Project Standards**: `.github/copilot-instructions.md`
+        - **Architecture Guide**: `docs/development/ARCHITECTURE.md`
+        - **Testing Guide**: `docs/development/TESTING.md`
+        - **Pending Specs**: `docs/specs/pending/INDEX.md`
+        
+        ## 🎭 Review Philosophy
+        
+        - Be thorough but pragmatic
+        - Be specific (reference files and lines)
+        - Be constructive (explain why + suggest solutions)
+        - Be consistent (apply standards uniformly)
+        - Be educational (help developer grow)

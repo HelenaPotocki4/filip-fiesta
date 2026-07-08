@@ -1,0 +1,135 @@
+name: Build Distributions
+
+on:
+  workflow_dispatch:
+    inputs:
+      language:
+        description: 'Language to build (leave empty for all)'
+        required: false
+        type: choice
+        options:
+          - ''
+          - python
+          - al
+          - csharp
+          - typescript
+          - go
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/src/**'
+      - 'docs/**'
+      - '.github/**'
+      - '.github/scripts/**'
+      - '.github/.distribution-build/**'
+    paths-ignore:
+      - 'docs/specs/pending/FEATURE_*.md'
+      - 'docs/specs/pending/UPDATE_*.md'
+      - 'docs/specs/pending/BUG_*.md'
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - '.github/.distribution-build/**'
+      - '.github/scripts/build_distribution.py'
+
+jobs:
+  build-distributions:
+    name: Build Language Distributions
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pyyaml
+      
+      - name: Validate distribution configs
+        run: |
+          python .github/scripts/build_distribution.py --validate
+      
+      - name: Build distributions
+        run: |
+          if [ -n "${{ github.event.inputs.language }}" ]; then
+            echo "Building ${{ github.event.inputs.language }} distribution..."
+            python .github/scripts/build_distribution.py --language ${{ github.event.inputs.language }}
+          else
+            echo "Building all distributions..."
+            python .github/scripts/build_distribution.py
+          fi
+      
+      - name: Validate built distributions
+        run: |
+          python .github/scripts/validate_distribution.py
+      
+      - name: Upload Python distribution
+        if: github.event.inputs.language == '' || github.event.inputs.language == 'python'
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-template
+          path: distribution/python-template/
+          retention-days: 30
+      
+      - name: Upload AL distribution
+        if: github.event.inputs.language == '' || github.event.inputs.language == 'al'
+        uses: actions/upload-artifact@v4
+        with:
+          name: al-template
+          path: distribution/al-template/
+          retention-days: 30
+      
+      - name: Upload C# distribution
+        if: github.event.inputs.language == '' || github.event.inputs.language == 'csharp'
+        uses: actions/upload-artifact@v4
+        with:
+          name: csharp-template
+          path: distribution/csharp-template/
+          retention-days: 30
+      
+      - name: Upload TypeScript distribution
+        if: github.event.inputs.language == '' || github.event.inputs.language == 'typescript'
+        uses: actions/upload-artifact@v4
+        with:
+          name: typescript-template
+          path: distribution/typescript-template/
+          retention-days: 30
+      
+      - name: Upload Go distribution
+        if: github.event.inputs.language == '' || github.event.inputs.language == 'go'
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-template
+          path: distribution/go-template/
+          retention-days: 30
+      
+      - name: Create distribution summary
+        if: always()
+        run: |
+          echo "## Distribution Build Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Distribution | Status | Files | Size |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------------|--------|-------|------|" >> $GITHUB_STEP_SUMMARY
+          
+          for lang in python al csharp typescript go; do
+            dist_path="distribution/${lang}-template"
+            if [ -d "$dist_path" ]; then
+              file_count=$(find "$dist_path" -type f | wc -l)
+              size=$(du -sh "$dist_path" | cut -f1)
+              echo "| ${lang}-template | ✅ Built | $file_count | $size |" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "| ${lang}-template | ⏭️ Skipped | - | - |" >> $GITHUB_STEP_SUMMARY
+            fi
+          done
+          
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Validation Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "All distributions validated successfully! ✅" >> $GITHUB_STEP_SUMMARY

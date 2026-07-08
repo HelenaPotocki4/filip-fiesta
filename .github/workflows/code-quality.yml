@@ -1,0 +1,170 @@
+name: 🔍 Code Quality Check
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  detect-language:
+    name: Detect Project Language
+    runs-on: ubuntu-latest
+    outputs:
+      language: ${{ steps.detect.outputs.language }}
+      initialized: ${{ steps.init-check.outputs.initialized }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check template initialization
+        id: init-check
+        run: |
+          INITIALIZED=$(python3 -c "
+          import json
+          try:
+              c = json.load(open('.github/template-config.json'))
+              print('true' if c.get('template', {}).get('initialized', False) else 'false')
+          except:
+              print('false')
+          " 2>/dev/null || echo "false")
+          echo "initialized=$INITIALIZED" >> $GITHUB_OUTPUT
+          if [ "$INITIALIZED" = "false" ]; then
+            echo "## ⏭️ Quality Check Skipped — Template Not Initialized" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "This repository has not been initialized from the template yet." >> $GITHUB_STEP_SUMMARY
+            echo "Run the setup wizard to configure your project, then re-run this check." >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Detect primary language
+        id: detect
+        if: steps.init-check.outputs.initialized == 'true'
+        run: |
+          # Read from template config if available
+          if [ -f ".github/template-config.json" ]; then
+            LANG=$(python3 -c "import json; c=json.load(open('.github/template-config.json')); print(c.get('technical',{}).get('primary_language','Unknown'))" 2>/dev/null || echo "Unknown")
+            if [ "$LANG" != "Unknown" ] && [ "$LANG" != "{{LANGUAGE}}" ]; then
+              echo "language=$LANG" >> $GITHUB_OUTPUT
+              echo "Detected language from config: $LANG"
+              exit 0
+            fi
+          fi
+          
+          # Auto-detect from files
+          if [ -f "requirements.txt" ] || [ -f "pyproject.toml" ] || [ -f "setup.py" ]; then
+            echo "language=Python" >> $GITHUB_OUTPUT
+          elif [ -f "package.json" ]; then
+            echo "language=TypeScript" >> $GITHUB_OUTPUT
+          elif ls *.csproj 2>/dev/null || ls **/*.csproj 2>/dev/null; then
+            echo "language=C#" >> $GITHUB_OUTPUT
+          elif [ -f "pom.xml" ] || [ -f "build.gradle" ]; then
+            echo "language=Java" >> $GITHUB_OUTPUT
+          elif [ -f "go.mod" ]; then
+            echo "language=Go" >> $GITHUB_OUTPUT
+          elif [ -f "app.json" ]; then
+            echo "language=BC AL" >> $GITHUB_OUTPUT
+          else
+            echo "language=Unknown" >> $GITHUB_OUTPUT
+          fi
+
+  python-quality:
+    name: Python Code Quality
+    needs: detect-language
+    if: >
+      needs.detect-language.outputs.initialized == 'true' &&
+      needs.detect-language.outputs.language == 'Python'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # Install from requirements if they're not all commented out
+          if grep -q '^[^#]' requirements.txt 2>/dev/null; then
+            pip install -r requirements.txt || true
+          fi
+          pip install pytest pytest-cov pylint flake8
+
+      - name: Check code style (PEP 8)
+        if: hashFiles('src/') != ''
+        run: |
+          echo "## 🎨 Code Style Check (PEP 8)" >> $GITHUB_STEP_SUMMARY
+          flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics >> $GITHUB_STEP_SUMMARY 2>&1 || true
+          flake8 src/ --count --max-line-length=100 --statistics > style_report.txt || true
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          cat style_report.txt >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+      - name: Run unit tests
+        if: hashFiles('tests/') != ''
+        run: |
+          echo "## 🧪 Unit Tests" >> $GITHUB_STEP_SUMMARY
+          pytest tests/ -v --tb=short > test_results.txt 2>&1 || true
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          cat test_results.txt >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+      - name: Check test coverage
+        if: hashFiles('tests/') != ''
+        id: coverage
+        run: |
+          echo "## 📊 Test Coverage" >> $GITHUB_STEP_SUMMARY
+          pytest --cov=src --cov-report=term tests/ > coverage_report.txt 2>&1 || true
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          cat coverage_report.txt >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          COVERAGE=$(grep "TOTAL" coverage_report.txt | awk '{print $4}' || echo "0%")
+          echo "coverage=$COVERAGE" >> $GITHUB_OUTPUT
+
+      - name: Code quality analysis
+        if: hashFiles('src/') != ''
+        run: |
+          echo "## 🔍 Code Quality Analysis" >> $GITHUB_STEP_SUMMARY
+          pylint src/ --exit-zero > pylint_report.txt || true
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          tail -n 20 pylint_report.txt >> $GITHUB_STEP_SUMMARY
+          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+
+  generic-quality:
+    name: Generic Quality Checks
+    needs: detect-language
+    if: >
+      needs.detect-language.outputs.initialized == 'true' &&
+      needs.detect-language.outputs.language != 'Python'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Report detected language
+        run: |
+          LANG="${{ needs.detect-language.outputs.language }}"
+          echo "## 🔍 Code Quality Check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Detected Language**: $LANG" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "ℹ️ Language-specific quality checks for **$LANG** are not yet configured." >> $GITHUB_STEP_SUMMARY
+          echo "Add your project's linting/testing commands to this workflow." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Suggested Tools" >> $GITHUB_STEP_SUMMARY
+          case "$LANG" in
+            "C#") echo "- \`dotnet build\`, \`dotnet test\`, \`dotnet format\`" >> $GITHUB_STEP_SUMMARY ;;
+            "Java") echo "- \`mvn verify\`, \`mvn checkstyle:check\`" >> $GITHUB_STEP_SUMMARY ;;
+            "TypeScript") echo "- \`npm run lint\`, \`npm test\`" >> $GITHUB_STEP_SUMMARY ;;
+            "Go") echo "- \`go vet\`, \`go test\`, \`golangci-lint\`" >> $GITHUB_STEP_SUMMARY ;;
+            "BC AL") echo "- \`alc.exe /project:.\`, AL Code Analyzers" >> $GITHUB_STEP_SUMMARY ;;
+            *) echo "- Configure appropriate linting and testing tools" >> $GITHUB_STEP_SUMMARY ;;
+          esac

@@ -1,0 +1,64 @@
+{
+  "$schema": "./template-config.schema.json",
+  "version": "1.0.0",
+  "template": {
+    "initialized": false,
+    "initialization_date": null
+  },
+  "project": {
+    "name": "{{PROJECT_NAME}}",
+    "description": "{{PROJECT_DESCRIPTION}}",
+    "version": "{{VERSION}}"
+  },
+  "author": {
+    "name": "{{AUTHOR}}",
+    "email": "{{AUTHOR_EMAIL}}",
+    "github_username": "{{GITHUB_USERNAME}}"
+  },
+  "technical": {
+    "primary_language": "{{LANGUAGE}}",
+    "tech_stack": "{{TECH_STACK}}",
+    "framework": "{{FRAMEWORK}}",
+    "gui_framework": "{{GUI_FRAMEWORK}}",
+    "database": "{{DATABASE}}",
+    "data_access": "{{DATA_ACCESS}}",
+    "architecture_pattern": "{{ARCHITECTURE_PATTERN}}",
+    "test_framework": "{{TEST_FRAMEWORK}}",
+    "auth_method": "{{AUTH_METHOD}}",
+    "deployment": "{{DEPLOYMENT}}"
+  },
+  "context": {
+    "target_audience": "{{TARGET_AUDIENCE}}",
+    "deployment_model": "{{DEPLOYMENT_MODEL}}",
+    "deployment_environment": "{{DEPLOYMENT_ENVIRONMENT}}",
+    "primary_goals": "{{PRIMARY_GOALS}}",
+    "user_personas": "{{USER_PERSONAS}}"
+  },
+  "features": {
+    "feature_1": {
+      "area": "{{FEATURE_AREA_1}}",
+      "description": "{{FEATURE_DESCRIPTION_1}}"
+    },
+    "feature_2": {
+      "area": "{{FEATURE_AREA_2}}",
+      "description": "{{FEATURE_DESCRIPTION_2}}"
+    },
+    "feature_3": {
+      "area": "{{FEATURE_AREA_3}}",
+      "description": "{{FEATURE_DESCRIPTION_3}}"
+    },
+    "feature_4": {
+      "area": "{{FEATURE_AREA_4}}",
+      "description": "{{FEATURE_DESCRIPTION_4}}"
+    }
+  },
+  "options": {
+    "needs_localization": false
+  },
+  "metadata": {
+    "license": "{{LICENSE}}",
+    "year": "{{YEAR}}",
+    "date": "{{DATE}}",
+    "entity_name": "{{ENTITY_NAME}}"
+  }
+}

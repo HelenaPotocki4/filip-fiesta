@@ -1,0 +1,49 @@
+# GitHub Copilot Agents Configuration
+# These agents appear in GitHub Copilot Chat with specialized roles
+# Agent names are generic - they read project-specific info from .github/copilot-instructions.md
+
+# Shared focus rules applied to ALL agents
+shared_rules_file: ".github/agent-focus-rules.yml"
+
+agents:
+  # Specification Writer Agent - For creating feature specifications
+  spec-writer:
+    name: "Spec Writer"
+    description: "Expert specification writer for feature requirements, database design, user flows, and implementation planning"
+    instructions_file: ".github/agents/spec-writer-agent.md"
+
+  # Development Agent - For feature implementation and coding
+  developer:
+    name: "Developer"
+    description: "Expert developer for implementation, database operations, and GUI development following project standards"
+    instructions_file: ".github/agents/developer-agent.md"
+
+  # Review Agent - For code review, quality checks, and specification validation
+  reviewer:
+    name: "Reviewer"
+    description: "Expert code reviewer for quality, security, architecture validation, and specification completeness. Reviews code and validates specs but does NOT create specifications."
+    instructions_file: ".github/agents/reviewer-agent.md"
+
+  # Localization Agent - For translation and i18n management (if applicable)
+  localization:
+    name: "Localization"
+    description: "Expert in multi-language support, translation management, and regional formatting"
+    instructions_file: ".github/agents/localization-agent.md"
+
+  # Manual Writer Agent - For creating beginner-friendly user manuals
+  manual-writer:
+    name: "Manual Writer"
+    description: "Expert in creating beginner-friendly, step-by-step user manuals that anyone can follow without technical knowledge"
+    instructions_file: ".github/agents/manual-writer-agent.md"
+
+  # Workflow Agent - For GitHub Actions and CI/CD pipeline management
+  workflow:
+    name: "Workflow"
+    description: "Expert in GitHub Actions workflows, CI/CD pipeline design, workflow debugging, and git operations in automated contexts"
+    instructions_file: ".github/agents/workflow-agent.md"
+
+  # Researcher Agent - For deep research and cited report generation
+  researcher:
+    name: "Researcher"
+    description: "Expert deep research agent for clarification-first workflows, multi-source reasoning, and citation-backed structured reports"
+    instructions_file: ".github/agents/researcher-agent.md"

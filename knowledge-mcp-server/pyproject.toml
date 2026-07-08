@@ -1,0 +1,20 @@
+[project]
+name = "knowledge-mcp-server"
+version = "3.4.2"
+description = "Local MCP server that indexes the New-Project-Template knowledge base"
+requires-python = ">=3.10"
+dependencies = ["mcp[cli]>=1.6.0", "FlagEmbedding>=1.2.9", "numpy>=1.24", "sqlite-vec>=0.1", "watchdog>=4.0", "ollama>=0.4.0", "python-docx>=1.1", "mdformat>=0.7", "mdformat-gfm>=0.3"]
+
+[project.optional-dependencies]
+upload = ["pdfplumber>=0.10", "markitdown>=0.0.1"]
+format = []  # no-op shim — mdformat promoted to base dependencies
+
+[project.scripts]
+knowledge-mcp = "server:main"
+
+[tool.setuptools]
+py-modules = ["server", "indexer", "embedder", "format_checker"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"

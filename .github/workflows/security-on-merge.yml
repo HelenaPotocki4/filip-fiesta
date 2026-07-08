@@ -1,0 +1,288 @@
+name: 🔒 Security Scan on Merge
+
+# Run comprehensive security scanning ONLY when merging to main branch
+# This eliminates overhead during development while keeping main branch protected
+on:
+  # Run when PR is ready to merge to main
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, ready_for_review]
+  
+  # Run when code is merged to main
+  push:
+    branches: [main]
+  
+  # Run weekly for ongoing monitoring
+  schedule:
+    - cron: '0 2 * * 1'  # Monday 2 AM UTC
+  
+  # Allow manual trigger for testing
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+  pull-requests: write
+
+jobs:
+  check-init:
+    name: Check Template Initialization
+    runs-on: ubuntu-latest
+    outputs:
+      initialized: ${{ steps.check.outputs.initialized }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check initialization status
+        id: check
+        run: |
+          INITIALIZED=$(python3 -c "
+          import json
+          try:
+              c = json.load(open('.github/template-config.json'))
+              print('true' if c.get('template', {}).get('initialized', False) else 'false')
+          except:
+              print('false')
+          " 2>/dev/null || echo "false")
+          echo "initialized=$INITIALIZED" >> $GITHUB_OUTPUT
+          if [ "$INITIALIZED" = "false" ]; then
+            echo "## ⏭️ Security Scan Skipped — Template Not Initialized" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "This repository has not been initialized from the template yet." >> $GITHUB_STEP_SUMMARY
+            echo "Run the setup wizard to configure your project, then re-run this check." >> $GITHUB_STEP_SUMMARY
+          fi
+
+  security-scan:
+    name: Comprehensive Security Analysis
+    needs: [check-init]
+    # Skip draft PRs and uninitialized template repos
+    if: >
+      needs.check-init.outputs.initialized == 'true' &&
+      (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for better analysis
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install security tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit[toml] safety
+      
+      - name: Check for hardcoded secrets
+        id: secrets-check
+        continue-on-error: true
+        run: |
+          echo "## 🔐 Secret Detection" >> $GITHUB_STEP_SUMMARY
+          
+          # Check for common secret patterns
+          echo "Scanning for hardcoded secrets..."
+          SECRETS=$(grep -rn "password\s*=\s*['\"][^'\"]\+\|api_key\s*=\s*['\"][^'\"]\+\|secret\s*=\s*['\"][^'\"]\+" src/ --include="*.py" | grep -v "password_hash\|hashed_password" || echo "")
+          
+          if [ ! -z "$SECRETS" ]; then
+            echo "❌ **Potential hardcoded secrets found**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "$SECRETS" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "⚠️ **Action required**: Remove hardcoded secrets and use environment variables or secure storage" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No obvious hardcoded secrets detected" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Run Bandit security scan
+        id: bandit
+        continue-on-error: true
+        run: |
+          echo "## 🛡️ Bandit Security Analysis" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Run Bandit with medium severity threshold
+          bandit -r src/ -f txt -ll > bandit-report.txt 2>&1 || true
+          
+          # Check if any issues found
+          if grep -q "Issue:" bandit-report.txt; then
+            echo "⚠️ **Security issues detected by Bandit**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            cat bandit-report.txt >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No security issues found by Bandit" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            tail -n 10 bandit-report.txt >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Check dependency vulnerabilities
+        id: safety
+        continue-on-error: true
+        run: |
+          echo "## 📦 Dependency Vulnerability Check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Run Safety check
+          safety check --json > safety-report.json 2>&1 || true
+          
+          # Parse results
+          if [ -f safety-report.json ] && [ -s safety-report.json ]; then
+            # Check if vulnerabilities found
+            VULN_COUNT=$(jq 'length' safety-report.json 2>/dev/null || echo "0")
+            
+            if [ "$VULN_COUNT" -gt "0" ]; then
+              echo "⚠️ **$VULN_COUNT dependency vulnerabilities found**" >> $GITHUB_STEP_SUMMARY
+              echo "" >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`json" >> $GITHUB_STEP_SUMMARY
+              cat safety-report.json >> $GITHUB_STEP_SUMMARY
+              echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "✅ No known vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
+            fi
+          else
+            # Fallback to text output
+            safety check --full-report >> $GITHUB_STEP_SUMMARY 2>&1 || echo "✅ No known vulnerabilities in dependencies" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Check SQL injection patterns
+        id: sql-injection
+        continue-on-error: true
+        run: |
+          echo "## 💉 SQL Injection Check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Check for string formatting in SQL (should use ORM)
+          SQL_ISSUES=$(grep -rn "execute.*%\|execute.*f\"\|execute.*\.format\|executemany.*%\|executemany.*f\"\|executemany.*\.format" src/ --include="*.py" | grep -v "# Safe:" || echo "")
+          
+          if [ ! -z "$SQL_ISSUES" ]; then
+            echo "⚠️ **Potential SQL injection vectors detected**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Note**: Should use SQLAlchemy ORM instead of raw SQL with string formatting" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "$SQL_ISSUES" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No SQL injection patterns detected" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Good**: Using SQLAlchemy ORM (no raw SQL with string formatting)" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Check password handling
+        id: password-check
+        continue-on-error: true
+        run: |
+          echo "## 🔑 Password Security" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Check for potential plaintext password handling
+          PLAIN_PW=$(grep -rn "password.*=.*request\|password.*=.*input\|password.*=.*get(" src/ --include="*.py" | grep -v "hash\|bcrypt\|argon\|hashed\|password_hash" || echo "")
+          
+          if [ ! -z "$PLAIN_PW" ]; then
+            echo "⚠️ **Potential plaintext password handling detected**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Note**: Passwords should always be hashed (bcrypt/argon2) before storage" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "$PLAIN_PW" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ Password handling appears secure" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Good**: Passwords appear to be hashed before storage" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Check for debug code
+        id: debug-check
+        continue-on-error: true
+        run: |
+          echo "## 🐛 Debug Code Check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Check for debug statements
+          DEBUG_CODE=$(grep -rn "print(\|pprint(\|pp(\|breakpoint(\|pdb.set_trace(\|import pdb" src/ --include="*.py" | grep -v "# Debug:" | grep -v "logger\|logging" || echo "")
+          
+          if [ ! -z "$DEBUG_CODE" ]; then
+            echo "⚠️ **Debug code found in source**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Note**: Remove print statements and debugger calls before merging" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "$DEBUG_CODE" | head -n 20 >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No debug code found" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Check for sensitive data in logs
+        id: logging-check
+        continue-on-error: true
+        run: |
+          echo "## 📝 Sensitive Data in Logs" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          
+          # Check for logging of sensitive data
+          SENSITIVE_LOGS=$(grep -rn "logger.*password\|logger.*secret\|logger.*api_key\|logger.*token\|log.*password\|log.*secret" src/ --include="*.py" | grep -v "password_hash\|hashed" || echo "")
+          
+          if [ ! -z "$SENSITIVE_LOGS" ]; then
+            echo "⚠️ **Potential sensitive data in logs**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "**Note**: Avoid logging passwords, API keys, tokens, or other secrets" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+            echo "$SENSITIVE_LOGS" >> $GITHUB_STEP_SUMMARY
+            echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "✅ No obvious sensitive data in logs" >> $GITHUB_STEP_SUMMARY
+          fi
+      
+      - name: Security scan summary
+        if: always()
+        run: |
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## 📊 Security Scan Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Branch**: \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "**Triggered by**: ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "**Commit**: \`${{ github.sha }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### 🎯 Scan Strategy" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "This comprehensive security scan runs **only** when:" >> $GITHUB_STEP_SUMMARY
+          echo "- Opening a PR to \`main\` branch" >> $GITHUB_STEP_SUMMARY
+          echo "- Updating a PR to \`main\` branch" >> $GITHUB_STEP_SUMMARY
+          echo "- Merging code to \`main\` branch" >> $GITHUB_STEP_SUMMARY
+          echo "- Weekly scheduled scan (Monday 2 AM UTC)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Result**: Zero overhead during feature development, full protection when merging to main 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "---" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "✅ **Review the security checks above before merging to main**" >> $GITHUB_STEP_SUMMARY
+      
+      - name: Upload Bandit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-security-report
+          path: bandit-report.txt
+          retention-days: 30
+      
+      - name: Upload Safety report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safety-vulnerability-report
+          path: safety-report.json
+          retention-days: 30
